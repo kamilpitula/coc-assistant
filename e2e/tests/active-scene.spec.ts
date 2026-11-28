@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 import { newAccount, signIn } from '../fixtures/auth'
 import { createCampaignViaUi } from '../fixtures/campaigns'
@@ -22,6 +22,7 @@ import {
   startSceneViaApi,
   toRevealPath,
 } from '../fixtures/scene-play'
+import { openSecondKeeperTab } from '../fixtures/keeper-tabs'
 import {
   keeperNotesSection,
   keeperNotesSectionEditor,
@@ -788,30 +789,6 @@ test.describe('The Wall on the Active Scene', () => {
 test.describe('Keeper notes on Run', () => {
   test.describe.configure({ timeout: 240_000 })
 
-  /** Opens Run in a second tab as the same Keeper without a second sign-in flow. */
-  async function openSecondKeeperTab(page: Page, activePath: string) {
-    const second = await page.context().newPage()
-    const keeperSession = await page.evaluate((): Record<string, string> => {
-      const entries: Record<string, string> = {}
-      for (let index = 0; index < sessionStorage.length; index += 1) {
-        const key = sessionStorage.key(index)
-        if (key !== null) {
-          entries[key] = sessionStorage.getItem(key) ?? ''
-        }
-      }
-      return entries
-    })
-    await second.goto('/')
-    await second.evaluate((entries: Record<string, string>) => {
-      for (const [key, value] of Object.entries(entries)) {
-        sessionStorage.setItem(key, value)
-      }
-    }, keeperSession)
-    await second.goto(activePath)
-    await expect(second.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
-    return second
-  }
-
   test('The Keeper adds to the Keeper notes during play', async ({ page, browser }) => {
     const table = await setUpTable(page, browser, 'RunNotes')
     const { campaignId } = table.prepared
@@ -860,7 +837,7 @@ test.describe('Keeper notes on Run', () => {
     const activePath = activeScenePath(campaignId)
     await page.goto(activePath)
     await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
-    const second = await openSecondKeeperTab(page, activePath)
+    const second = await openSecondKeeperTab(page, activePath, CORBITT)
 
     try {
       await test.step('SPL-UX-79: the first tab saves new notes; the second tab reloads to that version', async () => {
