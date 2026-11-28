@@ -636,6 +636,66 @@ describe('ActiveScenePage', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  // PBI-SPL-010 design record D2 and invariant: the Alert belongs to a finished Active period.
+  it('clears the unsaved-notes Alert when a new Active Scene appears after it', async () => {
+    const { rerenderPage } = renderPage()
+
+    const header = headerProps.current as unknown as { onFinished: (title: string, notes: { notesSaved: boolean }) => void }
+    header.onFinished('The Corbitt House', { notesSaved: false })
+    mockUseActive.mockReturnValue(query(null))
+    rerenderPage()
+    expect(screen.getByRole('alert')).toHaveTextContent("Your latest Keeper notes weren't saved.")
+
+    // A new Scene appears, then finishes elsewhere with no new leave report: no stale Alert for the old Scene.
+    mockUseActive.mockReturnValue(query({ ...keeperScene, sceneId: 's2', title: 'The Second House' }))
+    rerenderPage()
+    expect(screen.getByRole('heading', { level: 1, name: 'The Second House' })).toBeInTheDocument()
+    mockUseActive.mockReturnValue(query(null))
+    rerenderPage()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'No Active Scene' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('clears a stale unsaved-notes Alert when a different Active Scene appears directly', async () => {
+    const { rerenderPage } = renderPage()
+
+    const header = headerProps.current as unknown as { onFinished: (title: string, notes: { notesSaved: boolean }) => void }
+    header.onFinished('The Corbitt House', { notesSaved: false })
+    rerenderPage()
+
+    // The Scene is still Active here, so the Keeper view stays with no Alert.
+    expect(screen.getByRole('heading', { level: 1, name: 'The Corbitt House' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    // A different Scene becomes Active without a null view between, then finishes elsewhere: no stale Alert.
+    mockUseActive.mockReturnValue(query({ ...keeperScene, sceneId: 's2', title: 'The Second House' }))
+    rerenderPage()
+    expect(screen.getByRole('heading', { level: 1, name: 'The Second House' })).toBeInTheDocument()
+    mockUseActive.mockReturnValue(query(null))
+    rerenderPage()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'No Active Scene' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows no Alert on a sub-tab switch while the Scene is Active (SPL-UX-48)', async () => {
+    const { rerenderPage } = renderPage()
+
+    const header = headerProps.current as unknown as { onFinished: (title: string, notes: { notesSaved: boolean }) => void }
+    header.onFinished('The Corbitt House', { notesSaved: false })
+    rerenderPage()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'The Corbitt House' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    routerState.matches = [{ routeId: '/campaigns/$campaignId/active-scene/to-reveal' }]
+    rerenderPage()
+
+    expect(screen.getByRole('link', { name: 'To reveal, 3' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('shows a busy skeleton while loading and a retry when loading fails', async () => {
     mockUseActive.mockReturnValue(query(undefined, { isFetchedAfterMount: false }))
     const { container, unmount } = renderPage()
