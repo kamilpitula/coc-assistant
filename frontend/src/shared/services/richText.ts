@@ -3,6 +3,7 @@ import { ListItemNode, ListNode } from '@lexical/list'
 import { HeadingNode, QuoteNode } from '@lexical/rich-text'
 import type { EditorThemeClasses, Klass, LexicalNode } from 'lexical'
 
+import { MentionNode } from '@/shared/components/mention-node/mention-node'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
 /** 200 KB as 204,800 bytes of UTF-8 in the JSON text sent (ADR 0015 amendment). */
@@ -36,6 +37,17 @@ export const RICH_TEXT_NODE_TYPES = [
 
 /** The Lexical node classes the editor and the view both register, in addition to the core nodes. */
 export const RICH_TEXT_NODES: ReadonlyArray<Klass<LexicalNode>> = [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode]
+
+/**
+ * Which rich-text profile validates a document (ADR 0015 amendment 2). Standard is the default used by every field
+ * except Scene Keeper notes, which uses sceneKeeperNotes and is the only profile that accepts a Mention.
+ */
+export type RichTextProfile = 'standard' | 'sceneKeeperNotes'
+
+/** The node classes for a profile: Scene Keeper notes add the Mention node to the shared list. */
+export function richTextNodesFor(profile: RichTextProfile): ReadonlyArray<Klass<LexicalNode>> {
+  return profile === 'sceneKeeperNotes' ? [...RICH_TEXT_NODES, MentionNode] : [...RICH_TEXT_NODES]
+}
 
 /** Tailwind classes for the editor and the view, so what the Keeper edits is what the Keeper reads. */
 export const RICH_TEXT_THEME: EditorThemeClasses = {
@@ -77,7 +89,10 @@ function hasContent(node: unknown): boolean {
   if (typeof node !== 'object' || node === null) {
     return false
   }
-  const { text, children } = node as { text?: unknown; children?: unknown }
+  const { type, text, children } = node as { type?: unknown; text?: unknown; children?: unknown }
+  if (type === 'mention') {
+    return true
+  }
   if (typeof text === 'string' && text.trim() !== '') {
     return true
   }

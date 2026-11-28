@@ -27,11 +27,16 @@ public class RichTextDocumentTests
         var fixtureCase = Fixtures.Value.RootElement.GetProperty("cases").EnumerateArray()
             .Single(candidate => candidate.GetProperty("name").GetString() == caseName);
 
-        var outcome = RichTextDocument.Validate(fixtureCase.GetProperty("document").GetRawText());
+        var outcome = RichTextDocument.Validate(fixtureCase.GetProperty("document").GetRawText(), ProfileOf(fixtureCase));
 
         var accepted = fixtureCase.GetProperty("expected").GetString() == "accepted";
         Assert.Equal(accepted, outcome == RichTextOutcome.Accepted);
     }
+
+    private static RichTextProfile ProfileOf(JsonElement fixtureCase) =>
+        fixtureCase.TryGetProperty("profile", out var profile) && profile.GetString() == "sceneKeeperNotes"
+            ? RichTextProfile.SceneKeeperNotes
+            : RichTextProfile.Standard;
 
     public static TheoryData<string> TextPresenceNames()
     {
@@ -68,7 +73,7 @@ public class RichTextDocumentTests
         var everyNode = Fixtures.Value.RootElement.GetProperty("cases").EnumerateArray()
             .Single(candidate => candidate.GetProperty("name").GetString() == "every allowed node").GetRawText();
 
-        Assert.All(RichTextNodeRules.ByType.Keys, type => Assert.Contains($"\"type\": \"{type}\"", everyNode));
+        Assert.All(RichTextNodeRules.For(RichTextProfile.Standard).Keys, type => Assert.Contains($"\"type\": \"{type}\"", everyNode));
     }
 
     private static readonly string AcuteE = ((char)0xE9).ToString();

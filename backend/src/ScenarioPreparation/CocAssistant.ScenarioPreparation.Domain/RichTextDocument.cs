@@ -9,7 +9,7 @@ public static class RichTextDocument
     /// <summary>200 KB as 204,800 bytes of UTF-8 in the JSON text as received.</summary>
     public const int MaxBytes = 204_800;
 
-    public static RichTextOutcome Validate(string json)
+    public static RichTextOutcome Validate(string json, RichTextProfile profile = RichTextProfile.Standard)
     {
         if (Encoding.UTF8.GetByteCount(json) > MaxBytes)
         {
@@ -19,7 +19,7 @@ public static class RichTextDocument
         try
         {
             using var document = JsonDocument.Parse(json);
-            return ValidateRoot(document.RootElement);
+            return ValidateRoot(document.RootElement, RichTextNodeRules.For(profile));
         }
         catch (JsonException)
         {
@@ -58,12 +58,17 @@ public static class RichTextDocument
             return true;
         }
 
+        if (node.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "mention")
+        {
+            return true;
+        }
+
         return node.TryGetProperty("children", out var children)
             && children.ValueKind == JsonValueKind.Array
             && children.EnumerateArray().Any(ContainsVisibleText);
     }
 
-    private static RichTextOutcome ValidateRoot(JsonElement document)
+    private static RichTextOutcome ValidateRoot(JsonElement document, IReadOnlyDictionary<string, RichTextNodeRule> rules)
     {
         if (document.ValueKind != JsonValueKind.Object
             || !document.TryGetProperty("root", out var root)
@@ -72,27 +77,27 @@ public static class RichTextDocument
             return RichTextOutcome.Malformed;
         }
 
-        return NodeIsAllowed(root, "root") ? RichTextOutcome.Accepted : RichTextOutcome.DisallowedContent;
+        return NodeIsAllowed(root, "root", rules) ? RichTextOutcome.Accepted : RichTextOutcome.DisallowedContent;
     }
 
-    private static bool NodeIsAllowed(JsonElement node, string expectedType)
+    private static bool NodeIsAllowed(JsonElement node, string expectedType, IReadOnlyDictionary<string, RichTextNodeRule> rules)
     {
         if (!TryReadType(node, out var type)
             || type != expectedType
-            || !RichTextNodeRules.ByType.TryGetValue(expectedType, out var rule)
+            || !rules.TryGetValue(expectedType, out var rule)
             || !rule.PropertiesAreValid(node))
         {
             return false;
         }
 
-        return rule.IsLeaf ? HasNoChildren(node) : ChildrenAreAllowed(node, rule);
+        return rule.IsLeaf ? HasNoChildren(node) : ChildrenAreAllowed(node, rule, rules);
     }
 
     private static bool HasNoChildren(JsonElement node) =>
         !node.TryGetProperty("children", out var children)
         || (children.ValueKind == JsonValueKind.Array && children.GetArrayLength() == 0);
 
-    private static bool ChildrenAreAllowed(JsonElement node, RichTextNodeRule rule)
+    private static bool ChildrenAreAllowed(JsonElement node, RichTextNodeRule rule, IReadOnlyDictionary<string, RichTextNodeRule> rules)
     {
         if (!node.TryGetProperty("children", out var children) || children.ValueKind != JsonValueKind.Array)
         {
@@ -103,7 +108,7 @@ public static class RichTextDocument
         {
             if (!TryReadType(child, out var childType)
                 || !rule.AllowedChildTypes.Contains(childType)
-                || !NodeIsAllowed(child, childType))
+                || !NodeIsAllowed(child, childType, rules))
             {
                 return false;
             }

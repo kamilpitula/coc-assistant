@@ -2,15 +2,15 @@ import { registerList } from '@lexical/list'
 import { registerRichText } from '@lexical/rich-text'
 import { createEditor, type LexicalEditor } from 'lexical'
 
-import { RICH_TEXT_NODES, RICH_TEXT_THEME } from '@/shared/services/richText'
+import { richTextNodesFor, RICH_TEXT_THEME, type RichTextProfile } from '@/shared/services/richText'
 import { registerRichTextNormalization } from '@/shared/services/richTextNormalization'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
-/** A headless editor with the shared nodes and command handlers and the normalization transforms, for service tests. */
-export function createTestEditor(): LexicalEditor {
+/** A headless editor with the profile's nodes and command handlers and the normalization transforms, for service tests. */
+export function createTestEditor(profile: RichTextProfile = 'standard'): LexicalEditor {
   const editor = createEditor({
     namespace: 'rich-text-test',
-    nodes: [...RICH_TEXT_NODES],
+    nodes: [...richTextNodesFor(profile)],
     theme: RICH_TEXT_THEME,
     onError: (error) => {
       throw error

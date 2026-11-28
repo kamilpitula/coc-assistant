@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { isEmptyRichText, RICH_TEXT_MAX_BYTES, RICH_TEXT_NODE_TYPES } from '@/shared/services/richText'
+import { isEmptyRichText, RICH_TEXT_MAX_BYTES, RICH_TEXT_NODE_TYPES, type RichTextProfile } from '@/shared/services/richText'
 import { createTestEditor, loadDocument, serialize } from '@/shared/test-support/richTextEditor'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
@@ -11,6 +11,8 @@ import type { RichTextDocument } from '@/shared/types/RichText'
 interface FixtureCase {
   name: string
   expected: 'accepted' | 'refused'
+  /** The profile that validates the case; absent means the standard profile. */
+  profile?: RichTextProfile
   document: unknown
 }
 
@@ -45,10 +47,10 @@ describe('rich-text fixtures', () => {
     expect([...types].sort()).toEqual([...RICH_TEXT_NODE_TYPES].sort())
   })
 
-  it.each(accepted.map((fixtureCase) => [fixtureCase.name, fixtureCase.document] as const))(
+  it.each(accepted.map((fixtureCase) => [fixtureCase.name, fixtureCase.profile ?? 'standard', fixtureCase.document] as const))(
     'parses the accepted document "%s" into the editor',
-    (_name, document) => {
-      const editor = createTestEditor()
+    (_name, profile, document) => {
+      const editor = createTestEditor(profile)
 
       expect(() => loadDocument(editor, document)).not.toThrow()
     },
