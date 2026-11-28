@@ -75,7 +75,8 @@ function prune(apply: boolean, idleFloor: number): number {
     }
     removable += 1
     if (apply) {
-      const removed = git(['worktree', 'remove', worktree.path])
+      // node_modules paths exceed MAX_PATH on Windows; without longpaths git unregisters and leaves a partial tree.
+      const removed = git(['-c', 'core.longpaths=true', 'worktree', 'remove', worktree.path])
       if (!removed.ok) {
         failures += 1
         console.log(`  could not remove: ${removed.output}`)
