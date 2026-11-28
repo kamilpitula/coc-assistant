@@ -91,7 +91,13 @@ step below and create no branch or commit unless asked. The convention is
 - **Run long commands in the foreground.** Installs (`npm ci`), test suites,
   and E2E runs run in the foreground with a long timeout. Never end your turn
   to wait for a background job; ending the turn ends your run and forces a
-  report before the check finishes.
+  report before the check finishes. Never poll a background job's output
+  file or the clock in a loop.
+- **Wait for CI with one blocking command.** Run
+  `gh run watch <run-id> --exit-status --interval 60` in the foreground with
+  the maximum timeout; if the call times out, run the same command again.
+  Never poll `gh run view` in a loop. On failure, read only the failed jobs
+  with `gh run view <run-id> --log-failed`.
 - **Worktree guard.** Your git commands may target only your own worktree.
   The guard refuses shell variables as arguments, `cd` into another
   worktree, `git -C <other>`, and `--work-tree`. Use literal paths and one
@@ -224,8 +230,11 @@ area, using the per-area commands in `.claude/agents/verifier.md`
 (Commands to run). For the frontend, type-check with `npm run typecheck`
 from `frontend/`; `npx tsc --noEmit` there checks no files and always
 passes. Do not pipe a check into `head` or `tail` and read `$?`; that is the
-pipe's exit code. For E2E in a fresh worktree, run `npm run build:backend`
-in `e2e/` first (`docs/e2e/authenticated-harness.md`). Backend changes also
+pipe's exit code. For E2E, run `npm run doctor` in `e2e/` first and apply
+each fix it prints (a fresh worktree needs `npm ci --prefix e2e` and
+`npm run build:backend` there). Never conclude E2E cannot run from an unset
+`COC_E2E_CERT_PASSWORD` or a missing `~/.cache/ms-playwright`; the doctor's
+verdict decides. Backend changes also
 need
 `dotnet format backend/CocAssistant.slnx --verify-no-changes --no-restore`,
 the same command CI runs. Fix the actual cause of any failure and re-run;
@@ -240,7 +249,10 @@ Deferred items, and Follow-ups):
 
 1. Set `status: done`.
 2. Tick each Verification item you have evidence for. Leave the rest
-   unticked with `Deferred: see Follow-ups.` on the same line.
+   unticked with `Deferred: see Follow-ups.` on the same line. An E2E item
+   may be deferred only when `npm run doctor` reports a failure you cannot
+   fix; quote its output in the Follow-ups entry. If the doctor's verdict is
+   "E2E can run here", run the E2E instead of deferring it.
 3. Under `## Follow-ups`, add an entry for each deferred item and for
    other work you discovered but left out of scope.
 4. Run `node tools/backlog/src/cli.ts --check`, then commit in the repo's
