@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -199,6 +200,17 @@ const playerScene: ActiveScene = { kind: 'absent-player', title: 'The Corbitt Ho
 const query = (data: unknown, overrides: Record<string, unknown> = {}) => ({ data, isError: false, isFetchedAfterMount: true, refetch, ...overrides })
 const runRoute = '/campaigns/$campaignId/active-scene/'
 
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const frame = () => (
+    <QueryClientProvider client={client}>
+      <ActiveScenePage campaignId="c1" />
+    </QueryClientProvider>
+  )
+  const result = render(frame())
+  return { ...result, rerenderPage: () => result.rerender(frame()) }
+}
+
 describe('ActiveScenePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -220,7 +232,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('hosts the side panel in the page scope with the page h1 as the focus fallback (NAV-UX-4, D4)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(panelProps.current?.campaignId).toBe('c1')
     expect((panelProps.current?.headingRef as { current: unknown } | undefined)?.current).toBe(
@@ -229,7 +241,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('shows the full header, the nav with live counts, and the Run tab on the Run route (SPL-UX-40, 41, 47)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(headerProps.current).toMatchObject({ campaignId: 'c1', scene: keeperScene, compact: false })
     const nav = screen.getByRole('navigation', { name: 'Active Scene' })
@@ -242,7 +254,7 @@ describe('ActiveScenePage', () => {
 
   it('shows the compact header and the current sub-tab on a Keeper sub-route (SPL-UX-47)', () => {
     routerState.matches = [{ routeId: '/campaigns/$campaignId/active-scene/to-reveal' }]
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(headerProps.current).toMatchObject({ compact: true })
     expect(screen.getByRole('link', { name: 'To reveal, 3' })).toHaveAttribute('aria-current', 'page')
@@ -251,7 +263,7 @@ describe('ActiveScenePage', () => {
 
   it('renders the nav without counts while the material is still loading', () => {
     mockUseScene.mockReturnValue({ data: undefined, isError: false })
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(screen.getByRole('link', { name: 'Run' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'To reveal' })).toBeInTheDocument()
@@ -269,7 +281,7 @@ describe('ActiveScenePage', () => {
     mockUseCampaign.mockReturnValue({ data: { id: 'c1', role: scene === null ? 'Keeper' : 'Player' } })
     mockUseActive.mockReturnValue(query(scene))
     routerState.matches = [{ routeId }]
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(navigateSpy).toHaveBeenCalledWith({ to: '/campaigns/$campaignId/active-scene', params: { campaignId: 'c1' }, replace: true })
     expect(screen.queryByTestId('child-route')).not.toBeInTheDocument()
@@ -277,7 +289,7 @@ describe('ActiveScenePage', () => {
 
   it('shows No Active Scene to the Keeper on Run without redirecting', () => {
     mockUseActive.mockReturnValue(query(null))
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(screen.getByRole('heading', { level: 1, name: 'No Active Scene' })).toBeInTheDocument()
     expect(navigateSpy).not.toHaveBeenCalled()
@@ -286,7 +298,7 @@ describe('ActiveScenePage', () => {
   it('shows a Player their view on Run, without sub-navigation (SPL-UX-48)', () => {
     mockUseCampaign.mockReturnValue({ data: { id: 'c1', role: 'Player' } })
     mockUseActive.mockReturnValue(query(playerScene))
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(playerProps.current).toMatchObject({ campaignId: 'c1', scene: playerScene })
     expect(screen.getByTestId('player-view')).toBeInTheDocument()
@@ -296,13 +308,13 @@ describe('ActiveScenePage', () => {
 
   it('shows the navigation message in the status region', () => {
     routerState.location.state = { statusMessage: 'The Corbitt House started.' }
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('The Corbitt House started.')
   })
 
   it('gives the announcement hook nothing for the Keeper', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(mockUseAnnouncement).toHaveBeenCalledWith(undefined, true)
   })
@@ -326,17 +338,17 @@ describe('ActiveScenePage', () => {
       })),
     }) as ActiveScene
     mockUseActive.mockReturnValue(query(withReveals([])))
-    const { container, rerender } = render(<ActiveScenePage campaignId="c1" />)
+    const { container, rerenderPage } = renderPage()
     expect(container.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement()
 
     mockUseActive.mockReturnValue(query(withReveals(['The front door'])))
-    rerender(<ActiveScenePage campaignId="c1" />)
+    rerenderPage()
 
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('New for Harvey: The front door.')
   })
 
   it('opens the reveal dialog from the tab and wires its callbacks to the flow (SPL-UX-21)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const target: RevealTarget = { subjectType: 'Handout', subjectId: 'h1', title: 'The front door', summary: 'Read-aloud', triggerId: 'reveal-trigger-h1' }
     const context = { alreadyRevealedIds: ['i1'], fallbackIds: [] }
@@ -353,7 +365,7 @@ describe('ActiveScenePage', () => {
       pending: true,
       refusal: 'One of these Investigators is no longer present. Check the list and try again.',
     })
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(dialogProps.current).toMatchObject({
       open: true,
@@ -375,13 +387,13 @@ describe('ActiveScenePage', () => {
   })
 
   it('passes the reveal flow to the side panel (SPL-UX-21)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(panelProps.current?.onReveal).toBe(openSpy)
   })
 
   it('opens the give dialog from the tab and wires its callbacks to the give flow (SPL-UX-52)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const request = { itemId: 'item1', itemName: "Walter Corbitt's diary", holder: null, triggerId: 'give-trigger-item1' }
     const context = { fallbackIds: ['item-link-item1'] }
@@ -398,7 +410,7 @@ describe('ActiveScenePage', () => {
       pending: true,
       refusal: 'That Investigator is no longer present or already holds it. Check the list and try again.',
     })
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(giveDialogProps.current).toMatchObject({
       open: true,
@@ -419,7 +431,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('opens the take-back dialog from the tab and wires its callbacks to the take-back flow (SPL-UX-54)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const request = { itemId: 'item1', itemName: "Walter Corbitt's diary", holderId: 'i1', holderName: 'Harvey Walters', triggerId: 'take-back-trigger-item1' }
     const context = { fallbackIds: ['give-trigger-item1'] }
@@ -436,7 +448,7 @@ describe('ActiveScenePage', () => {
       pending: true,
       refusal: "We couldn't take Walter Corbitt's diary back. Try again.",
     })
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(takeBackDialogProps.current).toMatchObject({
       open: true,
@@ -456,7 +468,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('gives the give flow the Investigators present and their Reveals, and refetches after a refusal (SPL-UX-58)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const [, present, reveals, callbacks] = mockUseGiveItemFlow.mock.calls[0] as [string, InvestigatorPresent[], KeeperReveal[], { onGiven: (message: string) => void; onRefetch: () => void }]
     expect(present).toEqual(keeperScene.investigatorsPresent)
@@ -469,7 +481,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('says "{name} taken back from {holder}." after a take back (SPL-UX-54)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const callbacks = mockUseTakeBackItemFlow.mock.calls[0][1] as { onTakenBack: (message: string) => void; onRefetch: () => void }
     act(() => callbacks.onTakenBack("Walter Corbitt's diary taken back from Harvey Walters."))
@@ -478,19 +490,19 @@ describe('ActiveScenePage', () => {
   })
 
   it('moves focus to the heading when a give or take back found the Scene finished (SPL-UX-52, SPL-A11Y-9)', async () => {
-    const { rerender } = render(<ActiveScenePage campaignId="c1" />)
+    const { rerenderPage } = renderPage()
 
     const giveCallbacks = mockUseGiveItemFlow.mock.calls[0][3] as { onRefetch: () => void }
     act(() => giveCallbacks.onRefetch())
     mockUseActive.mockReturnValue(query(null))
-    rerender(<ActiveScenePage campaignId="c1" />)
+    rerenderPage()
 
     expect(refetch).toHaveBeenCalled()
     expect(await screen.findByRole('heading', { level: 1, name: 'No Active Scene' })).toHaveFocus()
   })
 
   it('says "{title} revealed to {names}." in the status region after the Keeper reveals (SPL-UX-22)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const callbacks = mockUseRevealFlow.mock.calls[0][2] as { onRevealed: (message: string) => void }
     act(() => callbacks.onRevealed('The front door revealed to Harvey Walters.'))
@@ -499,7 +511,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('says "Investigators present saved." after a save with no closed roll (SPL-UX-71)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     act(() => tabValue?.onPresentSaved({ cancelled: 0, declined: 0 }))
 
@@ -507,7 +519,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('names how many waiting rolls the present save cancelled and how many pushes it declined (SPL-UX-71)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     act(() => tabValue?.onPresentSaved({ cancelled: 2, declined: 1 }))
 
@@ -515,7 +527,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('says "{target} roll requested from {names}." after a request from Run (RR-UX-6)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     act(() => tabValue?.onRollRequested('Spot Hidden roll requested from Harvey Walters.'))
 
@@ -523,7 +535,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('says "Wall Entry added." after a Wall post from Run (SPL-UX-49)', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     act(() => tabValue?.onWallEntryAdded())
 
@@ -533,7 +545,7 @@ describe('ActiveScenePage', () => {
   it('passes the Wall add callback to the Player view, and says "Wall Entry added." after a Player post (SPL-UX-49)', () => {
     mockUseCampaign.mockReturnValue({ data: { id: 'c1', role: 'Player' } })
     mockUseActive.mockReturnValue(query(playerScene))
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     expect(playerProps.current).toMatchObject({ campaignId: 'c1', scene: playerScene })
     act(() => (playerProps.current?.onWallEntryAdded as () => void)())
@@ -542,7 +554,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('refetches when a present change found the Scene finished', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     act(() => tabValue?.onFinishedMeanwhile())
 
@@ -550,7 +562,7 @@ describe('ActiveScenePage', () => {
   })
 
   it('gives the reveal flow the Investigators present and refetches after a 400 refusal', () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const [, present, callbacks] = mockUseRevealFlow.mock.calls[0] as [string, InvestigatorPresent[], { onRefetch: () => void }]
     expect(present).toEqual(keeperScene.investigatorsPresent)
@@ -560,43 +572,62 @@ describe('ActiveScenePage', () => {
   })
 
   it('keeps the reveal message and moves focus to the heading when the Scene finished meanwhile (SPL-UX-22, SPL-A11Y-9)', async () => {
-    const { rerender } = render(<ActiveScenePage campaignId="c1" />)
+    const { rerenderPage } = renderPage()
 
     const callbacks = mockUseRevealFlow.mock.calls[0][2] as { onRevealed: (message: string) => void }
     act(() => callbacks.onRevealed('The front door revealed to Harvey Walters.'))
     mockUseActive.mockReturnValue(query(null))
-    rerender(<ActiveScenePage campaignId="c1" />)
+    rerenderPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('The front door revealed to Harvey Walters.')
     expect(await screen.findByRole('heading', { level: 1, name: 'No Active Scene' })).toHaveFocus()
   })
 
   it('refetches and focuses the heading when the Scene was finished while the reveal dialog was open (SPL-UX-24)', async () => {
-    const { rerender } = render(<ActiveScenePage campaignId="c1" />)
+    const { rerenderPage } = renderPage()
 
     const callbacks = mockUseRevealFlow.mock.calls[0][2] as { onSceneFinished: () => void }
     act(() => callbacks.onSceneFinished())
     mockUseActive.mockReturnValue(query(null))
-    rerender(<ActiveScenePage campaignId="c1" />)
+    rerenderPage()
 
     expect(refetch).toHaveBeenCalled()
     expect(await screen.findByRole('heading', { level: 1, name: 'No Active Scene' })).toHaveFocus()
   })
 
   it('says "{title} finished." and moves focus to the heading after the Keeper finishes the Scene', async () => {
-    const { rerender } = render(<ActiveScenePage campaignId="c1" />)
+    const { rerenderPage } = renderPage()
 
-    const header = headerProps.current as unknown as { onFinished: (title: string) => void }
-    header.onFinished('The Corbitt House')
+    const header = headerProps.current as unknown as { onFinished: (title: string, notes: { notesSaved: boolean }) => void }
+    header.onFinished('The Corbitt House', { notesSaved: true })
     mockUseActive.mockReturnValue(query(null))
-    rerender(<ActiveScenePage campaignId="c1" />)
+    rerenderPage()
 
     expect(await screen.findByRole('status')).toHaveTextContent('The Corbitt House finished.')
+    expect(screen.getByRole('heading', { level: 1, name: 'No Active Scene' })).toHaveFocus()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  // specs/scene-play/ux.md section 25.2 (SPL-UX-82, SPL-A11Y-31): the finish reports unsaved notes under the heading.
+  it('shows the unsaved-notes Alert with the Scene page link when the notes were not saved', async () => {
+    const { rerenderPage } = renderPage()
+
+    const header = headerProps.current as unknown as { onFinished: (title: string, notes: { notesSaved: boolean }) => void }
+    header.onFinished('The Corbitt House', { notesSaved: false })
+    mockUseActive.mockReturnValue(query(null))
+    rerenderPage()
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The Corbitt House finished.')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent("Your latest Keeper notes weren't saved.")
+    const link = screen.getByRole('link', { name: 'Open The Corbitt House in Scenario' })
+    expect(alert).toContainElement(link)
+    expect(link).toHaveAttribute('href', '/campaigns/c1/scenarios/p1/scenes/s1')
     expect(screen.getByRole('heading', { level: 1, name: 'No Active Scene' })).toHaveFocus()
   })
 
   it('says the Scene was already finished and refetches when the finish found none Active', async () => {
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
 
     const header = headerProps.current as unknown as { onAlreadyFinished: () => void }
     header.onAlreadyFinished()
@@ -607,12 +638,12 @@ describe('ActiveScenePage', () => {
 
   it('shows a busy skeleton while loading and a retry when loading fails', async () => {
     mockUseActive.mockReturnValue(query(undefined, { isFetchedAfterMount: false }))
-    const { container, unmount } = render(<ActiveScenePage campaignId="c1" />)
+    const { container, unmount } = renderPage()
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
     unmount()
 
     mockUseActive.mockReturnValue(query(undefined, { isError: true }))
-    render(<ActiveScenePage campaignId="c1" />)
+    renderPage()
     expect(screen.getByText("We couldn't load the Active Scene.")).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)

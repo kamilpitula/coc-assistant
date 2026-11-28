@@ -32,10 +32,14 @@ const props = {
   notesVersion: 0,
 }
 
-function setup(sectionRef?: Ref<KeeperNotesSectionHandle>) {
+function setup(sectionRef?: Ref<KeeperNotesSectionHandle>, extra: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  return render(<KeeperNotesSection {...props} sectionRef={sectionRef} />, { wrapper })
+  return render(<KeeperNotesSection {...props} sectionRef={sectionRef} {...extra} />, { wrapper })
+}
+
+function setupCollapsible(sectionRef?: Ref<KeeperNotesSectionHandle>) {
+  return setup(sectionRef, { collapsible: true })
 }
 
 interface EditableElement extends HTMLElement {
@@ -358,6 +362,119 @@ describe('KeeperNotesSection', () => {
 
     expect(screen.getAllByText('All changes saved')).toHaveLength(2)
     expect(screen.getByRole('status')).toHaveTextContent('All changes saved')
+  })
+
+  // specs/scene-play/ux.md section 25.1 (SPL-UX-83): Run's collapsible reading state.
+  it('starts open with Hide and Edit, hiding and showing the notes', async () => {
+    setupCollapsible()
+
+    expect(screen.getByRole('region', { name: 'Keeper notes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide Keeper notes' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Edit Keeper notes' })).toHaveTextContent('Edit')
+    expect(screen.getByText('The cellar key')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Keeper notes' }))
+    expect(screen.queryByText('The cellar key')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show Keeper notes' })).toHaveAttribute('aria-expanded', 'false')
+    // Edit stays available while collapsed, and the empty text matches the Scene page.
+    expect(screen.getByRole('button', { name: 'Edit Keeper notes' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show Keeper notes' }))
+    expect(screen.getByText('The cellar key')).toBeInTheDocument()
+  })
+
+  it('opens the region when Edit is chosen while collapsed, and hides the trigger while editing', async () => {
+    setupCollapsible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Keeper notes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(screen.getByRole('textbox', { name: 'Keeper notes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide Keeper notes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show Keeper notes' })).not.toBeInTheDocument()
+  })
+
+  it('Done returns to the open reading state with focus on Edit', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('The cellar door'), notesVersion: 1 })
+    const { rerender } = setupCollapsible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Keeper notes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await typeNotes('The cellar door')
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(async () => {})
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    rerender(<KeeperNotesSection {...props} collapsible keeperNotes={notes('The cellar door')} notesVersion={1} />)
+
+    expect(screen.getByRole('button', { name: 'Hide Keeper notes' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('The cellar door')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Keeper notes' })).toHaveFocus()
+  })
+
+  it('without collapsible there is no Hide trigger', () => {
+    setup()
+
+    expect(screen.queryByRole('button', { name: 'Hide Keeper notes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show Keeper notes' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit Keeper notes' })).toBeInTheDocument()
+  })
+
+  // specs/scene-play/ux.md section 25.4 (SPL-UX-80): live updates refresh reading, never editing.
+  it('a live prop change refreshes the reading notes', () => {
+    const { rerender } = setup()
+
+    expect(screen.getByText('The cellar key')).toBeInTheDocument()
+    rerender(<KeeperNotesSection {...props} keeperNotes={notes('The cellar door')} notesVersion={1} />)
+    expect(screen.getByText('The cellar door')).toBeInTheDocument()
+  })
+
+  it('a live prop change never replaces text being edited', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('Mine'), notesVersion: 1 })
+    const { rerender } = setup()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await typeNotes('Mine')
+    rerender(<KeeperNotesSection {...props} keeperNotes={notes('Newer')} notesVersion={5} />)
+
+    expect(editorBox()).toHaveTextContent('Mine')
+  })
+
+  // PBI-SPL-010: the handle saves without leaving editing, for Finish before Done.
+  it('saveNow confirms a waiting change without leaving editing', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('The cellar door'), notesVersion: 1 })
+    const ref = createRef<KeeperNotesSectionHandle>()
+    setup(ref)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await typeNotes('The cellar door')
+    let saved!: Promise<boolean>
+    await act(async () => {
+      saved = ref.current?.saveNow() ?? Promise.resolve(false)
+    })
+    await act(async () => {
+      await expect(saved).resolves.toBe(true)
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Keeper notes' })).toBeInTheDocument()
+    expect(screen.getByText('All changes saved')).toBeInTheDocument()
+  })
+
+  it('onLeave reports the unmount save outcome', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('The cellar door'), notesVersion: 1 })
+    const left: Promise<boolean>[] = []
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const { unmount } = render(<KeeperNotesSection {...props} onLeave={(saved) => left.push(saved)} />, {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await typeNotes('The cellar door')
+    unmount()
+
+    expect(left).toHaveLength(1)
+    await act(async () => {
+      await expect(left[0]).resolves.toBe(true)
+    })
   })
 
   it('confirms saves under React StrictMode remounting (dev and E2E mount, cleanup, remount)', async () => {

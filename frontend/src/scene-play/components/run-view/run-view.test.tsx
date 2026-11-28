@@ -1,6 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ClosingRollCounts } from '@/roll-requests/services/waitingRollCount'
+import { KeeperNotesFlushProvider } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-provider'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
 
 import { RunView } from './run-view'
@@ -19,7 +23,7 @@ const { notesProps, presentProps, wallProps, formProps, waitingProps, mockUseSce
 vi.mock('@tanstack/react-router', async () => (await import('@/shared/test-support/routerMock')).routerMock)
 vi.mock('@/scenario-preparation/hooks/useScenes', () => ({ useScene: mockUseScene }))
 vi.mock('@/campaign-play/hooks/useCampaign', () => ({ useCampaign: mockUseCampaign }))
-vi.mock('@/scene-play/components/keeper-notes-section/keeper-notes-section', () => ({
+vi.mock('@/scenario-preparation/components/keeper-notes-section/keeper-notes-section', () => ({
   KeeperNotesSection: (props: Record<string, unknown>) => {
     notesProps.current = props
     return (
@@ -82,14 +86,39 @@ const scene: KeeperActiveScene = {
   reveals: [],
 }
 
+function renderRun(callbacks: {
+  onPresentSaved?: () => void
+  onWallEntryAdded?: () => void
+  onFinishedMeanwhile?: () => void
+  onRollRequested?: (message: string) => void
+} = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <KeeperNotesFlushProvider campaignId="c1">{children}</KeeperNotesFlushProvider>
+    </QueryClientProvider>
+  )
+  return render(
+    <RunView
+      campaignId="c1"
+      scene={scene}
+      onPresentSaved={(callbacks.onPresentSaved ?? vi.fn()) as (closing: ClosingRollCounts) => void}
+      onWallEntryAdded={callbacks.onWallEntryAdded ?? vi.fn()}
+      onFinishedMeanwhile={callbacks.onFinishedMeanwhile ?? vi.fn()}
+      onRollRequested={callbacks.onRollRequested ?? vi.fn()}
+    />,
+    { wrapper },
+  )
+}
+
 describe('RunView', () => {
   beforeEach(() => {
-    mockUseScene.mockReturnValue({ data: { keeperNotes: null }, isError: false })
+    mockUseScene.mockReturnValue({ data: { keeperNotes: null, notesVersion: 3 }, isError: false })
     mockUseCampaign.mockReturnValue({ data: { id: 'c1', role: 'Keeper' } })
   })
 
   it('shows Keeper notes before Investigators present, and no material (SPL-UX-40)', () => {
-    render(<RunView campaignId="c1" scene={scene} onPresentSaved={vi.fn()} onWallEntryAdded={vi.fn()} onFinishedMeanwhile={vi.fn()} onRollRequested={vi.fn()} />)
+    renderRun()
 
     const notes = screen.getByRole('region', { name: 'Keeper notes' })
     const present = screen.getByRole('region', { name: 'Investigators present' })
@@ -99,7 +128,7 @@ describe('RunView', () => {
   })
 
   it('shows the Wall after Investigators present in the DOM (SPL-UX-50)', () => {
-    render(<RunView campaignId="c1" scene={scene} onPresentSaved={vi.fn()} onWallEntryAdded={vi.fn()} onFinishedMeanwhile={vi.fn()} onRollRequested={vi.fn()} />)
+    renderRun()
 
     const present = screen.getByRole('region', { name: 'Investigators present' })
     const wall = screen.getByRole('region', { name: 'Wall' })
@@ -109,7 +138,7 @@ describe('RunView', () => {
   it('shows Request a roll and Waiting rolls between Keeper notes and Investigators present (RR-UX-1)', () => {
     const onFinishedMeanwhile = vi.fn()
     const onRollRequested = vi.fn()
-    render(<RunView campaignId="c1" scene={scene} onPresentSaved={vi.fn()} onWallEntryAdded={vi.fn()} onFinishedMeanwhile={onFinishedMeanwhile} onRollRequested={onRollRequested} />)
+    renderRun({ onFinishedMeanwhile, onRollRequested })
 
     const order = ['Keeper notes', 'Request a roll', 'Waiting rolls', 'Investigators present', 'Wall'].map((name) =>
       screen.getByRole('region', { name }),
@@ -126,13 +155,28 @@ describe('RunView', () => {
     expect(waitingProps.current).toMatchObject({ campaignId: 'c1' })
   })
 
+  // specs/scene-play/ux.md section 25.1 (SPL-UX-78, SPL-UX-83): Run edits the Scene read through the shared section.
+  it('renders the shared notes section collapsible with the Scene read (SPL-UX-78)', () => {
+    renderRun()
+
+    expect(notesProps.current).toMatchObject({
+      campaignId: 'c1',
+      scenarioId: scene.scenarioId,
+      sceneId: scene.sceneId,
+      keeperNotes: null,
+      notesVersion: 3,
+      collapsible: true,
+    })
+    expect(notesProps.current?.sectionRef).toBeDefined()
+    expect(notesProps.current?.onLeave).toEqual(expect.any(Function))
+  })
+
   it('passes the Scene to both regions and the Wall its add callback (SPL-UX-40)', () => {
     const onPresentSaved = vi.fn()
     const onWallEntryAdded = vi.fn()
     const onFinishedMeanwhile = vi.fn()
-    render(<RunView campaignId="c1" scene={scene} onPresentSaved={onPresentSaved} onWallEntryAdded={onWallEntryAdded} onFinishedMeanwhile={onFinishedMeanwhile} onRollRequested={vi.fn()} />)
+    renderRun({ onPresentSaved, onWallEntryAdded, onFinishedMeanwhile })
 
-    expect(notesProps.current).toMatchObject({ notes: null })
     expect(presentProps.current).toMatchObject({ campaignId: 'c1', scene, onSaved: onPresentSaved, onFinishedMeanwhile })
     expect(wallProps.current).toMatchObject({ campaignId: 'c1', viewerRole: 'Keeper', onWallEntryAdded })
   })

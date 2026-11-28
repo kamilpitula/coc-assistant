@@ -8,6 +8,7 @@ import { RichTextEditor } from '@/shared/components/rich-text-editor/rich-text-e
 import { RichTextView } from '@/shared/components/rich-text-view/rich-text-view'
 import { Alert } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/components/ui/collapsible'
 
 /** The visible save status for each autosave state (specs/scenario-preparation/ux.md section 73.2). */
 function statusText(state: KeeperNotesSaveState): string {
@@ -55,6 +56,13 @@ interface KeeperNotesSectionProps {
   notesVersion: number
   /** Hides the reading state's Edit while the Scene page edits the title and location (ux.md section 14). */
   hideEdit?: boolean
+  /**
+   * Wraps the reading state in a Hide/Show Collapsible that starts open and stays open while editing
+   * (specs/scene-play/ux.md section 25.1); without it the reading state has no trigger.
+   */
+  collapsible?: boolean
+  /** Reports the unmount save outcome when the editor unmounts with something unsaved. */
+  onLeave?: (saved: Promise<boolean>) => void
   /** Lets the Scene page finish an in-progress notes edit before it opens the title form (ux.md section 14). */
   sectionRef?: Ref<KeeperNotesSectionHandle>
 }
@@ -66,11 +74,17 @@ export interface KeeperNotesSectionHandle {
    * resolves false when the editor stays open (a failed, refused, conflicting, missing, or offline save).
    */
   finishEditing: () => Promise<boolean>
+  /**
+   * Sends a waiting change at once and resolves true once the latest editor content is confirmed, without leaving
+   * editing; resolves false at once when nothing can be confirmed. The Finish flow uses this before finishing.
+   */
+  saveNow: () => Promise<boolean>
 }
 
 /** What the section needs to finish an in-progress edit from its handle. */
 interface EditingKeeperNotesHandle {
   finishEditing: () => Promise<boolean>
+  saveNow: () => Promise<boolean>
 }
 
 /**
@@ -78,30 +92,49 @@ interface EditingKeeperNotesHandle {
  * section 73). A live update refreshes the reading state but never replaces text being edited; saving names the
  * version the editor opened with, and a stale save offers the newer notes or keeps mine.
  */
-export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, hideEdit = false, sectionRef }: KeeperNotesSectionProps) {
+export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, hideEdit = false, collapsible = false, onLeave, sectionRef }: KeeperNotesSectionProps) {
   const [editing, setEditing] = useState(false)
   const [returnedFromEdit, setReturnedFromEdit] = useState(false)
+  const [open, setOpen] = useState(true)
   const editingRef = useRef<EditingKeeperNotesHandle | null>(null)
 
-  // Reading has nothing to finish; an in-progress edit finishes through the editor below.
+  // Reading has nothing to finish or save; an in-progress edit finishes through the editor below.
   useImperativeHandle(
     sectionRef,
     () => ({
       finishEditing: () => editingRef.current?.finishEditing() ?? Promise.resolve(true),
+      saveNow: () => editingRef.current?.saveNow() ?? Promise.resolve(true),
     }),
     [],
   )
 
+  const startEditing = () => {
+    setReturnedFromEdit(false)
+    setOpen(true)
+    setEditing(true)
+  }
+
   if (!editing) {
+    if (!collapsible) {
+      return (
+        <ReadingKeeperNotes
+          keeperNotes={keeperNotes}
+          notesVersion={notesVersion}
+          hideEdit={hideEdit}
+          autoFocusEdit={returnedFromEdit}
+          onEdit={startEditing}
+        />
+      )
+    }
     return (
-      <ReadingKeeperNotes
+      <CollapsibleReadingKeeperNotes
         keeperNotes={keeperNotes}
+        notesVersion={notesVersion}
         hideEdit={hideEdit}
         autoFocusEdit={returnedFromEdit}
-        onEdit={() => {
-          setReturnedFromEdit(false)
-          setEditing(true)
-        }}
+        open={open}
+        onOpenChange={setOpen}
+        onEdit={startEditing}
       />
     )
   }
@@ -114,21 +147,94 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
       keeperNotes={keeperNotes}
       notesVersion={notesVersion}
       editorRef={editingRef}
+      onLeave={onLeave}
       onDone={() => {
         setReturnedFromEdit(true)
         setEditing(false)
+        setOpen(true)
       }}
     />
   )
 }
 
+/**
+ * Run's reading state (specs/scene-play/ux.md section 25.1): the h2, then a wrapping group of the Hide/Show trigger
+ * and Edit. Edit shows even while collapsed and opens the region; while editing the trigger is gone with the editor.
+ */
+function CollapsibleReadingKeeperNotes({
+  keeperNotes,
+  notesVersion,
+  hideEdit,
+  autoFocusEdit,
+  open,
+  onOpenChange,
+  onEdit,
+}: {
+  keeperNotes: RichTextDocument | null
+  notesVersion: number
+  hideEdit: boolean
+  autoFocusEdit: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onEdit: () => void
+}) {
+  const headingId = useId()
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (autoFocusEdit && !hideEdit) {
+      editButtonRef.current?.focus()
+    }
+  }, [autoFocusEdit, hideEdit])
+
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange} asChild>
+      <section aria-labelledby={headingId} className="flex flex-col gap-2">
+        <h2 id={headingId} className="text-lg font-semibold">
+          Keeper notes
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="outline" size="sm">
+              {open ? 'Hide Keeper notes' : 'Show Keeper notes'}
+            </Button>
+          </CollapsibleTrigger>
+          {!hideEdit && (
+            <Button ref={editButtonRef} type="button" variant="outline" size="sm" aria-label="Edit Keeper notes" onClick={onEdit}>
+              Edit
+            </Button>
+          )}
+        </div>
+        <CollapsibleContent>
+          <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} />
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
+  )
+}
+
+/**
+ * The read-only notes or the empty text, shared by both reading layouts. The view remounts on a new version because
+ * it renders its document once; keying only the view keeps the heading and buttons (and their focus) mounted while a
+ * live update lands (SPL-UX-80).
+ */
+function ReadingKeeperNotesText({ keeperNotes, notesVersion }: { keeperNotes: RichTextDocument | null; notesVersion: number }) {
+  return keeperNotes && !isEmptyRichText(keeperNotes) ? (
+    <RichTextView key={notesVersion} document={keeperNotes} />
+  ) : (
+    <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
+  )
+}
+
 function ReadingKeeperNotes({
   keeperNotes,
+  notesVersion,
   hideEdit,
   autoFocusEdit,
   onEdit,
 }: {
   keeperNotes: RichTextDocument | null
+  notesVersion: number
   hideEdit: boolean
   autoFocusEdit: boolean
   onEdit: () => void
@@ -154,11 +260,7 @@ function ReadingKeeperNotes({
           </Button>
         )}
       </div>
-      {keeperNotes && !isEmptyRichText(keeperNotes) ? (
-        <RichTextView document={keeperNotes} />
-      ) : (
-        <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
-      )}
+      <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} />
     </section>
   )
 }
@@ -170,18 +272,20 @@ function EditingKeeperNotes({
   keeperNotes,
   notesVersion,
   editorRef,
+  onLeave,
   onDone,
 }: KeeperNotesSectionProps & { editorRef: Ref<EditingKeeperNotesHandle>; onDone: () => void }) {
   const headingId = useId()
   const hintId = useId()
   const errorId = useId()
   const editorId = useId()
-  const autosave = useKeeperNotesAutosave({ campaignId, scenarioId, sceneId, notesVersion, onDone })
+  const autosave = useKeeperNotesAutosave({ campaignId, scenarioId, sceneId, notesVersion, onLeave, onDone })
   const { state } = autosave
   useImperativeHandle(
     editorRef,
     () => ({
       finishEditing: () => autosave.finishEditing(),
+      saveNow: () => autosave.saveNow(),
     }),
     [autosave],
   )

@@ -15,6 +15,8 @@ import { TakeBackItemDialog } from '@/scene-play/components/take-back-item-dialo
 import { useActiveScene } from '@/scene-play/hooks/useActiveScene'
 import { useActiveSceneAnnouncement } from '@/scene-play/hooks/useActiveSceneAnnouncement'
 import { useGiveItemFlow } from '@/scene-play/hooks/useGiveItemFlow'
+import { useKeeperNotesFlush } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-context'
+import { KeeperNotesFlushProvider } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-provider'
 import { usePlayerRevealAnnouncement } from '@/scene-play/hooks/usePlayerRevealAnnouncement'
 import { useRevealFlow, type RevealTarget } from '@/scene-play/hooks/useRevealFlow'
 import { useTakeBackItemFlow } from '@/scene-play/hooks/useTakeBackItemFlow'
@@ -92,29 +94,31 @@ export function ActiveScenePage({ campaignId }: ActiveScenePageProps) {
         <p aria-live="polite" className="sr-only">
           {revealAnnouncement.message}
         </p>
-        <ActiveSceneBody
-          campaignId={campaignId}
-          isKeeper={isKeeper}
-          scene={scene}
-          subTab={subTab}
-          headingRef={headingRef}
-          flow={flow}
-          giveFlow={giveFlow}
-          takeBackFlow={takeBackFlow}
-          onFinished={(title) => {
-            focusHeadingPendingRef.current = true
-            setMessage(`${title} finished.`)
-          }}
-          onAlreadyFinished={() => {
-            focusHeadingPendingRef.current = true
-            setMessage('This Scene was already finished.')
-            void active.refetch()
-          }}
-          onPresentSaved={(closing) => setMessage(presentSavedReport(closing))}
-          onWallEntryAdded={() => setMessage(WALL_ENTRY_ADDED_MESSAGE)}
-          onFinishedMeanwhile={() => void active.refetch()}
-          onRollRequested={(message) => setMessage(message)}
-        />
+        <KeeperNotesFlushProvider campaignId={campaignId}>
+          <ActiveSceneBody
+            campaignId={campaignId}
+            isKeeper={isKeeper}
+            scene={scene}
+            subTab={subTab}
+            headingRef={headingRef}
+            flow={flow}
+            giveFlow={giveFlow}
+            takeBackFlow={takeBackFlow}
+            onFinished={(title) => {
+              focusHeadingPendingRef.current = true
+              setMessage(`${title} finished.`)
+            }}
+            onAlreadyFinished={() => {
+              focusHeadingPendingRef.current = true
+              setMessage('This Scene was already finished.')
+              void active.refetch()
+            }}
+            onPresentSaved={(closing) => setMessage(presentSavedReport(closing))}
+            onWallEntryAdded={() => setMessage(WALL_ENTRY_ADDED_MESSAGE)}
+            onFinishedMeanwhile={() => void active.refetch()}
+            onRollRequested={(message) => setMessage(message)}
+          />
+        </KeeperNotesFlushProvider>
         <ActiveScenePanel campaignId={campaignId} headingRef={headingRef} onReveal={flow.open} />
       </div>
     </SidePanelScopeProvider>
@@ -246,8 +250,21 @@ interface ActiveSceneBodyProps {
 }
 
 function ActiveSceneBody({ campaignId, isKeeper, scene, subTab, headingRef, flow, giveFlow, takeBackFlow, onFinished, onAlreadyFinished, onPresentSaved, onWallEntryAdded, onFinishedMeanwhile, onRollRequested }: ActiveSceneBodyProps) {
+  const flush = useKeeperNotesFlush()
+  const { unsavedNotes, markUnsaved, clear } = flush
+  const sceneKey = scene === null ? null : scene.kind === 'keeper' ? scene.sceneId : 'player'
+  const prevSceneKeyRef = useRef<string | null>(sceneKey)
+  // The unsaved-notes Alert belongs to a finished Active period: a new Active Scene, or a Player view, clears it.
+  // The id check keeps the finish handler's own markUnsaved, which names the Scene that is still current.
+  useEffect(() => {
+    if (sceneKey !== null && (prevSceneKeyRef.current === null || (unsavedNotes !== null && unsavedNotes.sceneId !== sceneKey))) {
+      clear()
+    }
+    prevSceneKeyRef.current = sceneKey
+  })
+
   if (scene === null) {
-    return <NoActiveScene campaignId={campaignId} isKeeper={isKeeper} headingRef={headingRef} />
+    return <NoActiveScene campaignId={campaignId} isKeeper={isKeeper} headingRef={headingRef} unsavedNotes={unsavedNotes} />
   }
 
   if (scene.kind !== 'keeper') {
@@ -263,7 +280,14 @@ function ActiveSceneBody({ campaignId, isKeeper, scene, subTab, headingRef, flow
       flow={flow}
       giveFlow={giveFlow}
       takeBackFlow={takeBackFlow}
-      onFinished={onFinished}
+      onFinished={(title, notes) => {
+        onFinished(title)
+        if (notes.notesSaved) {
+          clear()
+        } else {
+          markUnsaved({ title, scenarioId: scene.scenarioId, sceneId: scene.sceneId })
+        }
+      }}
       onAlreadyFinished={onAlreadyFinished}
       onPresentSaved={onPresentSaved}
       onWallEntryAdded={onWallEntryAdded}
@@ -281,7 +305,7 @@ interface KeeperSubTabsProps {
   flow: ReturnType<typeof useRevealFlow>
   giveFlow: ReturnType<typeof useGiveItemFlow>
   takeBackFlow: ReturnType<typeof useTakeBackItemFlow>
-  onFinished: (title: string) => void
+  onFinished: (title: string, notes: { notesSaved: boolean }) => void
   onAlreadyFinished: () => void
   onPresentSaved: (closing: ClosingRollCounts) => void
   onWallEntryAdded: () => void
