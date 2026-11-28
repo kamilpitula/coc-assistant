@@ -69,6 +69,11 @@ Run from `frontend/`:
 
 Run from `e2e/`:
 
+- Preflight: `npm run doctor`. Apply each fix it prints and re-run it.
+  Report E2E as not runnable only when the doctor's verdict says so, and
+  quote its output. An unset `COC_E2E_CERT_PASSWORD` or a missing
+  `~/.cache/ms-playwright` is not evidence: the password file and the
+  Windows browser path cover both.
 - Install (only if `node_modules` is missing/stale): `npm ci`
 - Run the suite: `npm test -- --retries=0` (the local config
   retries once, which hides flaky tests)

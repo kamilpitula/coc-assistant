@@ -20,6 +20,11 @@ Install once per workstation:
   "Using a non-LocalDB SQL Server" below.
 - **.NET 10 SDK and Node 20+** (same versions the rest of the repo uses).
 
+To check all of this at once, run `npm run doctor` from `e2e/`. It needs no installed
+dependencies, prints OK, WARN, or FAIL with a fix for each prerequisite (dependencies,
+Playwright browsers, dev certificate and password, backend build, Docker, LocalDB, ports, free
+memory), and exits non-zero only when the suite cannot start.
+
 ## One-time setup
 
 ### 1. Export the dev certificate to the gitignored PFX
