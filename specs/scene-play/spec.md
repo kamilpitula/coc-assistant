@@ -79,9 +79,9 @@ Replaced by: Scene content is authored in [Scenario Preparation](../scenario-pre
 - [ ] Connected Campaign Members receive Active Scene, Scene History, Clue, and Item changes without reloading, within their visibility.
 - [ ] The Keeper's Active Scene keeps material off the main view: Player-facing material waits under "To reveal" until it has reached every Investigator present, Keeper-only material is under "Keeper reference", and Reveals are under "Revealed".
 - [ ] Campaign Members read and post to the Campaign Wall from the Active Scene, within each entry's visibility.
-- [ ] On Run, the Keeper opens the Keeper notes for editing with "Edit"; changes autosave through the Keeper notes endpoint, and "Done" returns to the read-only notes.
-- [ ] A stale autosave on Run shows a choice between reloading the newer notes and keeping the Keeper's own; keeping them saves them over the newer version.
-- [ ] A Keeper notes save in one Keeper tab updates the notes in the Keeper's other open tabs without reloading.
+- [x] On Run, the Keeper opens the Keeper notes for editing with "Edit"; changes autosave through the Keeper notes endpoint, and "Done" returns to the read-only notes.
+- [x] A stale autosave on Run shows a choice between reloading the newer notes and keeping the Keeper's own; keeping them saves them over the newer version.
+- [x] A Keeper notes save in one Keeper tab updates the notes in the Keeper's other open tabs without reloading.
 
 ### Regression Guardrails
 - A Campaign never has two Active Scenes.

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 import { newAccount, signIn } from '../fixtures/auth'
 import { createCampaignViaUi } from '../fixtures/campaigns'
@@ -22,7 +22,13 @@ import {
   startSceneViaApi,
   toRevealPath,
 } from '../fixtures/scene-play'
-import { sceneLinks, scenesSection } from '../fixtures/scenes'
+import {
+  keeperNotesSection,
+  keeperNotesSectionEditor,
+  keeperNotesStatusRow,
+  sceneLinks,
+  scenesSection,
+} from '../fixtures/scenes'
 import { addWallEntryViaUi, openWall, wallEntry, wallPreview } from '../fixtures/wall'
 
 /**
@@ -769,6 +775,209 @@ test.describe('The Wall on the Active Scene', () => {
         await table.harvey.page.screenshot({ path: '../docs/scene-play/screenshots/spl-007-player-375.png' })
       })
     } finally {
+      await closeTable(table)
+    }
+  })
+})
+
+/**
+ * Traces to specs/scene-play/spec.md scenarios "The Keeper adds to the Keeper notes during play" and "Keeper notes
+ * edited in another tab conflict on Run", and to specs/scene-play/ux.md sections 21.3 and 25 (PBI-SPL-010):
+ * SPL-UX-78 to SPL-UX-83.
+ */
+test.describe('Keeper notes on Run', () => {
+  test.describe.configure({ timeout: 240_000 })
+
+  /** Opens Run in a second tab as the same Keeper without a second sign-in flow. */
+  async function openSecondKeeperTab(page: Page, activePath: string) {
+    const second = await page.context().newPage()
+    const keeperSession = await page.evaluate((): Record<string, string> => {
+      const entries: Record<string, string> = {}
+      for (let index = 0; index < sessionStorage.length; index += 1) {
+        const key = sessionStorage.key(index)
+        if (key !== null) {
+          entries[key] = sessionStorage.getItem(key) ?? ''
+        }
+      }
+      return entries
+    })
+    await second.goto('/')
+    await second.evaluate((entries: Record<string, string>) => {
+      for (const [key, value] of Object.entries(entries)) {
+        sessionStorage.setItem(key, value)
+      }
+    }, keeperSession)
+    await second.goto(activePath)
+    await expect(second.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+    return second
+  }
+
+  test('The Keeper adds to the Keeper notes during play', async ({ page, browser }) => {
+    const table = await setUpTable(page, browser, 'RunNotes')
+    const { campaignId } = table.prepared
+    await startSceneViaApi(page.request, table.keeperBearer, campaignId, table.prepared.sceneId, [table.harveyId, table.lucyId])
+    const activePath = activeScenePath(campaignId)
+
+    try {
+      await test.step('SPL-UX-78: Edit opens the editor; typing saves without a Save action', async () => {
+        await page.goto(activePath)
+        await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+        await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+        await keeperNotesSectionEditor(page).click()
+        await page.keyboard.type('Lucy pocketed the key.')
+        await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible()
+      })
+
+      await test.step('SPL-UX-78: Done shows the read-only notes, and a reload keeps them', async () => {
+        await page.getByRole('button', { name: 'Done' }).click()
+        await expect(page.getByRole('button', { name: 'Edit Keeper notes' })).toBeVisible()
+        await expect(page.getByText('Lucy pocketed the key.')).toBeVisible()
+        await page.reload()
+        await expect(page.getByText('Lucy pocketed the key.')).toBeVisible()
+      })
+
+      await test.step('SPL-UX-83: Hide collapses the notes with Edit still available; no trigger while editing', async () => {
+        await page.getByRole('button', { name: 'Hide Keeper notes' }).click()
+        await expect(page.getByText('Lucy pocketed the key.')).toBeHidden()
+        await expect(page.getByRole('button', { name: 'Edit Keeper notes' })).toBeVisible()
+        await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+        await expect(keeperNotesSectionEditor(page)).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Hide Keeper notes' })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Show Keeper notes' })).toHaveCount(0)
+        await page.getByRole('button', { name: 'Done' }).click()
+        await expect(page.getByRole('button', { name: 'Hide Keeper notes' })).toBeVisible()
+        await expect(page.getByText('Lucy pocketed the key.')).toBeVisible()
+      })
+    } finally {
+      await closeTable(table)
+    }
+  })
+
+  test('Keeper notes edited in another tab conflict on Run', async ({ page, browser }) => {
+    const table = await setUpTable(page, browser, 'RunConflict')
+    const { campaignId } = table.prepared
+    await startSceneViaApi(page.request, table.keeperBearer, campaignId, table.prepared.sceneId, [table.harveyId, table.lucyId])
+    const activePath = activeScenePath(campaignId)
+    await page.goto(activePath)
+    await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+    const second = await openSecondKeeperTab(page, activePath)
+
+    try {
+      await test.step('SPL-UX-79: the first tab saves new notes; the second tab reloads to that version', async () => {
+        await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+        await keeperNotesSectionEditor(page).click()
+        await page.keyboard.type('First draft. ')
+        await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible()
+
+        // Reloading the second window is the deterministic sync point: a fresh load opens its editor at notes
+        // version 1. Waiting on live propagation instead has no readiness signal if its connection lags behind.
+        await second.reload()
+        await expect(second.getByText('First draft. ')).toBeVisible()
+
+        await second.getByRole('button', { name: 'Edit Keeper notes' }).click()
+        await keeperNotesSectionEditor(second).click()
+        await second.keyboard.type('Second draft wins. ')
+        await expect(keeperNotesSection(second).getByText('All changes saved')).toBeVisible()
+      })
+
+      await test.step('SPL-UX-79: the first tab conflicts and Reload newer notes takes the winning text', async () => {
+        await keeperNotesSectionEditor(page).click()
+        await page.keyboard.type('First draft kept.')
+        const conflict = keeperNotesSection(page).getByRole('alert')
+        await expect(conflict).toContainText('These Keeper notes were changed in another window.')
+
+        await keeperNotesSection(page).getByRole('button', { name: 'Reload newer notes' }).click()
+        await expect(keeperNotesSectionEditor(page)).toBeFocused()
+        await expect(keeperNotesSection(page).getByText('Second draft wins.')).toBeVisible()
+        await keeperNotesSection(page).getByRole('button', { name: 'Done' }).click()
+        await expect(page.getByRole('button', { name: 'Edit Keeper notes' })).toBeVisible()
+      })
+
+      await test.step('SPL-UX-79: Keep mine saves over the newer notes', async () => {
+        await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+        await keeperNotesSectionEditor(second).click()
+        await second.keyboard.type('Third draft wins. ')
+        await expect(keeperNotesSection(second).getByText('All changes saved')).toBeVisible()
+
+        await keeperNotesSectionEditor(page).click()
+        await page.keyboard.type('First draft kept.')
+        await expect(keeperNotesSection(page).getByRole('alert')).toContainText('These Keeper notes were changed in another window.')
+
+        await keeperNotesSection(page).getByRole('button', { name: 'Keep mine' }).click()
+        // The visible status and the screen-reader announcement carry the same text; assert the visible one.
+        await expect(keeperNotesStatusRow(page).getByText('All changes saved', { exact: true })).toBeVisible()
+        await keeperNotesSection(page).getByRole('button', { name: 'Done' }).click()
+        await page.reload()
+        await expect(page.getByText('First draft kept.')).toBeVisible()
+      })
+    } finally {
+      await second.close()
+      await closeTable(table)
+    }
+  })
+
+  test('Finishing with a waiting change saves the notes first (SPL-UX-81)', async ({ page, browser }) => {
+    const table = await setUpTable(page, browser, 'RunFinish')
+    const { campaignId } = table.prepared
+    await startSceneViaApi(page.request, table.keeperBearer, campaignId, table.prepared.sceneId, [table.harveyId, table.lucyId])
+    const activePath = activeScenePath(campaignId)
+
+    try {
+      await page.goto(activePath)
+      await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+      await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('The key is under the mat.')
+      await page.getByRole('button', { name: 'Finish Scene' }).click()
+      await expect(page.getByRole('alertdialog', { name: `Finish ${CORBITT}?` })).toBeVisible()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Finish Scene' }).click()
+
+      await expect(pageStatus(page)).toHaveText(`${CORBITT} finished.`)
+      await expect(page.getByRole('heading', { level: 1, name: 'No Active Scene' })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveCount(0)
+
+      await page.goto(table.prepared.scenePath)
+      await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+      await expect(page.getByText('The key is under the mat.')).toBeVisible()
+    } finally {
+      await closeTable(table)
+    }
+  })
+
+  test('Finishing with an unsendable save still finishes and links the Scene page (SPL-UX-82)', async ({ page, browser }) => {
+    const table = await setUpTable(page, browser, 'RunFinishFailed')
+    const { campaignId } = table.prepared
+    await startSceneViaApi(page.request, table.keeperBearer, campaignId, table.prepared.sceneId, [table.harveyId, table.lucyId])
+    const activePath = activeScenePath(campaignId)
+    await page.route('**/keeper-notes', async (route) => {
+      if (route.request().method() !== 'PUT') {
+        await route.continue()
+        return
+      }
+      await route.fulfill({ status: 500 })
+    })
+
+    try {
+      await page.goto(activePath)
+      await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+      await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('The key is under the mat.')
+      await page.getByRole('button', { name: 'Finish Scene' }).click()
+      await expect(page.getByRole('alertdialog', { name: `Finish ${CORBITT}?` })).toBeVisible()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Finish Scene' }).click()
+
+      // The editor's own live region may still announce its retry while Run unmounts; match the page status exactly.
+      await expect(page.getByText(`${CORBITT} finished.`, { exact: true })).toBeVisible()
+      const alert = page.getByRole('alert')
+      await expect(alert).toContainText("Your latest Keeper notes weren't saved.")
+      const link = page.getByRole('link', { name: `Open ${CORBITT} in Scenario` })
+      await expect(alert).toContainText(`Open ${CORBITT} in Scenario`)
+      await link.click()
+      await expect(page).toHaveURL(table.prepared.scenePath)
+      await expect(page.getByRole('heading', { level: 1, name: CORBITT })).toBeVisible()
+    } finally {
+      await page.unroute('**/keeper-notes')
       await closeTable(table)
     }
   })
