@@ -14,6 +14,7 @@ public class SceneService
     private readonly INonPlayerEntityDirectory _directory;
     private readonly IItemRepository _items;
     private readonly IHandoutFileStore _fileStore;
+    private readonly KeeperNotesMentionResolver _mentions;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SceneService> _logger;
     private readonly ISceneContentSignals _signals;
@@ -25,6 +26,7 @@ public class SceneService
         INonPlayerEntityDirectory directory,
         IItemRepository items,
         IHandoutFileStore fileStore,
+        KeeperNotesMentionResolver mentions,
         TimeProvider timeProvider,
         ILogger<SceneService> logger,
         ISceneContentSignals signals)
@@ -35,6 +37,7 @@ public class SceneService
         _directory = directory;
         _items = items;
         _fileStore = fileStore;
+        _mentions = mentions;
         _timeProvider = timeProvider;
         _logger = logger;
         _signals = signals;
@@ -84,7 +87,7 @@ public class SceneService
         _scenes.Add(creation.Scene);
         await _scenes.SaveChangesAsync(cancellationToken);
         await _signals.ScenesChangedAsync(campaignId, cancellationToken);
-        return new SceneWriteResult(SceneWriteOutcome.Saved, ToDetail(creation.Scene, [], []));
+        return new SceneWriteResult(SceneWriteOutcome.Saved, ToDetail(creation.Scene, [], [], []));
     }
 
     /// <summary>Replaces a Scene's title and location; its place in the order is unchanged. Keeper notes keep their own endpoint.</summary>
@@ -235,11 +238,16 @@ public class SceneService
         var items = scene.ItemLinks.Count == 0
             ? []
             : await _items.ListLinkedForSceneAsync(scene.CampaignId, scene.Id, cancellationToken);
-        return ToDetail(scene, NonPlayerEntityLinkViews.Create(scene.NonPlayerEntityLinks, entities), ItemLinkViews.Create(scene.ItemLinks, items));
+        var mentions = await _mentions.ResolveAsync(scene.CampaignId, scene.KeeperNotes, cancellationToken);
+        return ToDetail(scene, NonPlayerEntityLinkViews.Create(scene.NonPlayerEntityLinks, entities), ItemLinkViews.Create(scene.ItemLinks, items), mentions);
     }
 
-    private static SceneDetailView ToDetail(Scene scene, IReadOnlyList<NonPlayerEntityLinkView> links, IReadOnlyList<ItemLinkView> itemLinks) =>
-        new(scene.Id, scene.Title, scene.Location, scene.KeeperNotes, scene.NotesVersion, scene.Status, scene.StartedAt, scene.FinishedAt, links, itemLinks, scene.Handouts.Select(HandoutViews.ToSummary).ToList());
+    private static SceneDetailView ToDetail(
+        Scene scene,
+        IReadOnlyList<NonPlayerEntityLinkView> links,
+        IReadOnlyList<ItemLinkView> itemLinks,
+        IReadOnlyList<ResolvedKeeperNotesMention> mentions) =>
+        new(scene.Id, scene.Title, scene.Location, scene.KeeperNotes, scene.NotesVersion, scene.Status, scene.StartedAt, scene.FinishedAt, links, itemLinks, scene.Handouts.Select(HandoutViews.ToSummary).ToList(), scene.InvestigatorsPresent, mentions);
 
     private static SceneWriteOutcome ToWriteOutcome(SceneFieldsOutcome outcome) => outcome switch
     {

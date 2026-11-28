@@ -37,7 +37,18 @@ const link = {
 }
 const itemLink = { id: 'i1', item: { id: 'k1', name: "Walter Corbitt's diary", holder: null, handouts: [] } }
 const handoutSummary = { id: 'h1', kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' }
-const detail = { ...summary, location: 'Arkham', keeperNotes: notes, notesVersion: 0, nonPlayerEntityLinks: [link], itemLinks: [itemLink], handouts: [handoutSummary] }
+const mention = { targetType: 'HumanNpc', targetId: '11111111-1111-1111-1111-111111111111', ownerType: null, ownerId: null, name: 'Mr. Knott' }
+const detail = {
+  ...summary,
+  location: 'Arkham',
+  keeperNotes: notes,
+  notesVersion: 0,
+  nonPlayerEntityLinks: [link],
+  itemLinks: [itemLink],
+  handouts: [handoutSummary],
+  investigatorsPresent: ['i1'],
+  keeperNotesMentions: [mention],
+}
 
 describe('scene API', () => {
   const fetchMock = vi.fn<typeof fetch>()
@@ -98,6 +109,15 @@ describe('scene API', () => {
         ['l2', 'HumanNpc', 'Mr. Knott', 'A shape in the cellar'],
       ])
       expect(scene?.nonPlayerEntityLinks[1].playerFacingDescription).toBeNull()
+    })
+
+    it('returns the Investigators present and the Mention targets resolved from the Keeper notes', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, detail))
+
+      const scene = await getScene('token', 'c1', 's1', 'a1')
+
+      expect(scene?.investigatorsPresent).toEqual(['i1'])
+      expect(scene?.keeperNotesMentions).toEqual([mention])
     })
 
     it('rejects a Scene without links, notes, or a notes version', async () => {

@@ -24,6 +24,8 @@ const prepared: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 interface StoryArgs {

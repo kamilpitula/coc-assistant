@@ -54,6 +54,15 @@ export const itemLinkSchema = z.strictObject({
   }),
 })
 
+// A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution).
+export const keeperNotesMentionSchema = z.strictObject({
+  targetType: z.enum(['Investigator', 'HumanNpc', 'MythosCreature', 'Item', 'Handout']),
+  targetId: z.string(),
+  ownerType: z.enum(['Scene', 'Item']).nullable(),
+  ownerId: z.string().nullable(),
+  name: z.string().nullable(),
+})
+
 const sceneSchema = sceneSummarySchema.extend({
   location: z.string(),
   keeperNotes: richTextSchema.nullable(),
@@ -62,6 +71,10 @@ const sceneSchema = sceneSummarySchema.extend({
   nonPlayerEntityLinks: z.array(nonPlayerEntityLinkSchema),
   itemLinks: z.array(itemLinkSchema),
   handouts: z.array(handoutSummarySchema),
+  /** The ids of the Investigators present, kept after the Scene finishes. */
+  investigatorsPresent: z.array(z.string()),
+  /** The Mention targets resolved from the Keeper notes (specs/mentions/spec.md, Resolution). */
+  keeperNotesMentions: z.array(keeperNotesMentionSchema),
 })
 
 // The Keeper notes endpoint answers only the notes with their version.

@@ -46,8 +46,13 @@ public sealed class ScenarioPreparationTestBuilder : IDisposable
     public ScenarioService CreateService(ScenarioPreparationDbContext context, IScenarioRepository? repository = null) =>
         new(Keepers, repository ?? new EfScenarioRepository(context), TimeProvider);
 
+    public FakeInvestigatorNames InvestigatorNames { get; } = new();
+
     public SceneService CreateSceneService(ScenarioPreparationDbContext context, ISceneRepository? repository = null) =>
-        new(Keepers, new EfScenarioRepository(context), repository ?? new EfSceneRepository(context), new EfNonPlayerEntityDirectory(context), new EfItemRepository(context), FileStore, TimeProvider, SceneLogger, Signals);
+        new(Keepers, new EfScenarioRepository(context), repository ?? new EfSceneRepository(context), new EfNonPlayerEntityDirectory(context), new EfItemRepository(context), FileStore, CreateMentionResolver(context), TimeProvider, SceneLogger, Signals);
+
+    public KeeperNotesMentionResolver CreateMentionResolver(ScenarioPreparationDbContext context) =>
+        new(InvestigatorNames, new EfNonPlayerEntityDirectory(context), new EfItemDirectory(context), new EfHandoutDirectory(context));
 
     public SceneKeeperNotesService CreateKeeperNotesService(ScenarioPreparationDbContext context, ISceneRepository? repository = null) =>
         new(Keepers, repository ?? new EfSceneRepository(context), Signals);

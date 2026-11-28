@@ -62,6 +62,8 @@ const material = (links: NonPlayerEntityLink[]): Scene => ({
   nonPlayerEntityLinks: links,
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 })
 const scene: KeeperActiveScene = {
   kind: 'keeper',

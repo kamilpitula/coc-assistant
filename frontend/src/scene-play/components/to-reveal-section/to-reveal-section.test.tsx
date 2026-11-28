@@ -47,6 +47,8 @@ const material: Scene = {
     { id: 'h2', kind: 'Text', visibility: 'KeeperFacing', title: "Corbitt's true nature" },
     { id: 'h3', kind: 'Text', visibility: 'PlayerFacing', title: 'Boston Globe clipping' },
   ],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 const materialWithItems: Scene = {

@@ -52,6 +52,8 @@ const material: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [{ id: 'story-link', item: { id: 'story-item', name: "Walter Corbitt's diary", holder: { investigatorId: 'story-investigator' }, handouts: item.handouts } }],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const playerScene: ActiveScene = { kind: 'present-player', title: 'The Corbitt House', location: '', investigatorsPresent: [], reveals: [] }
 

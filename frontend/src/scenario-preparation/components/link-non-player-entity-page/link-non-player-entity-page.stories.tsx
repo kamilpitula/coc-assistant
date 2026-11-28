@@ -26,6 +26,8 @@ const prepared: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const entities = [
   { id: 'knott', type: 'HumanNpc' as const, name: 'Mr. Knott' },

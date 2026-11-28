@@ -55,6 +55,8 @@ const material: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [{ id: 'story-handout', kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' }],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const playerScene: ActiveScene = { kind: 'present-player', title: 'The Corbitt House', location: '', investigatorsPresent: [], reveals: [] }
 
