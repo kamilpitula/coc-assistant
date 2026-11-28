@@ -36,5 +36,5 @@ Read: [scene-play spec](../../../specs/scene-play/spec.md), Live updates (the `s
 A change to the topic's audience or triggers updates the scene-play spec Live updates, ADR 0009 if the policy changes, the frontend topic mapping, and tests together.
 
 ## Follow-ups
-- E2E harness: compose reads the mock keystore password only from `COC_E2E_CERT_PASSWORD`, not `dev-cert.password`, and the mock-OIDC stack is unreliable on low-memory machines.
+- E2E harness: the mock-OIDC stack is unreliable on low-memory machines. (Corrected: compose does get the keystore password from `dev-cert.password`, because `globalSetup.ts` and `playwright.config.ts` export it as `COC_E2E_CERT_PASSWORD`; `npm run doctor` in `e2e/` checks the prerequisites.)
 - 6 `AzureBlobHandoutFileStoreTests` use the `azurite:10000` hostname, which is unresolvable from a Windows host.

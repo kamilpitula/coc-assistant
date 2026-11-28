@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build:backend": "dotnet build ../backend/CocAssistant.slnx --verbosity quiet",
+    "doctor": "node doctor.ts",
     "test": "node runE2e.ts",
     "test:unit": "node --test *.test.ts",
     "test:ui": "node runE2e.ts --ui",

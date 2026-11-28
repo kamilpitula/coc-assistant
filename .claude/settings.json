@@ -8,6 +8,9 @@
     "Bash(dotnet ef*)",
     "Bash(dotnet build*)",
     "Bash(git mv*)",
+    "Bash(node tools/worktrees/src/cli.ts list*)",
+    "Bash(node tools/worktrees/src/cli.ts release *)",
+    "Bash(npm run doctor*)",
     "Bash(npm run build*)",
     "PowerShell(Set-Content*)"
   ],

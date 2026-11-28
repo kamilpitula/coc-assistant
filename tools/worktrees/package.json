@@ -1,0 +1,11 @@
+{
+  "name": "coc-assistant-worktrees",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "list": "node src/cli.ts list",
+    "prune": "node src/cli.ts prune",
+    "test": "node --test src/*.test.ts"
+  }
+}

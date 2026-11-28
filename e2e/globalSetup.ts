@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveCertPassword } from './certPassword.ts'
 import { buildMinServerMemoryScript, resolveLocalDbInstance } from './localDbMemory'
 import { resolveE2eConnectionString } from './sqlServerConnection'
 
@@ -21,20 +22,15 @@ function abortWithGuidance(message: string): never {
 }
 
 function readPfxPasswordOrAbort(): string {
-  const fromEnv = process.env.COC_E2E_CERT_PASSWORD?.trim()
-  if (fromEnv) {
-    return fromEnv
+  const result = resolveCertPassword(
+    process.env.COC_E2E_CERT_PASSWORD,
+    () => (existsSync(PFX_PASSWORD_FILE) ? readFileSync(PFX_PASSWORD_FILE, 'utf-8') : undefined),
+    PFX_PASSWORD_FILE,
+  )
+  if (!result.found) {
+    abortWithGuidance(result.problem)
   }
-  if (!existsSync(PFX_PASSWORD_FILE)) {
-    abortWithGuidance(
-      `COC_E2E_CERT_PASSWORD is unset and ${PFX_PASSWORD_FILE} does not exist.`,
-    )
-  }
-  const fromFile = readFileSync(PFX_PASSWORD_FILE, 'utf-8').trim()
-  if (!fromFile) {
-    abortWithGuidance(`${PFX_PASSWORD_FILE} is empty.`)
-  }
-  return fromFile
+  return result.password
 }
 
 function run(command: string, env: NodeJS.ProcessEnv = {}): void {

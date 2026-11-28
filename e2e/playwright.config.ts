@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { resolveCertPassword } from './certPassword.ts'
 import { e2ePort } from './e2eServers.ts'
 import { resolveReuseServers, resolveWorkerCount } from './runSettings.ts'
 import { resolveE2eConnectionString } from './sqlServerConnection.ts'
@@ -35,18 +36,16 @@ const reuseServers = resolveReuseServers()
  * right value when it spawns the mock container and the API process. `globalSetup.ts`
  * additionally validates the artifacts and runs EF migrations.
  */
-function resolveCertPassword(): string {
-  const fromEnv = process.env.COC_E2E_CERT_PASSWORD?.trim()
-  if (fromEnv) {
-    return fromEnv
-  }
-  if (existsSync(PFX_PASSWORD_FILE)) {
-    return readFileSync(PFX_PASSWORD_FILE, 'utf-8').trim()
-  }
-  return ''
+function loadCertPassword(): string {
+  const result = resolveCertPassword(
+    process.env.COC_E2E_CERT_PASSWORD,
+    () => (existsSync(PFX_PASSWORD_FILE) ? readFileSync(PFX_PASSWORD_FILE, 'utf-8') : undefined),
+    PFX_PASSWORD_FILE,
+  )
+  return result.found ? result.password : ''
 }
 
-const certPassword = resolveCertPassword()
+const certPassword = loadCertPassword()
 
 export default defineConfig({
   testDir: './tests',
