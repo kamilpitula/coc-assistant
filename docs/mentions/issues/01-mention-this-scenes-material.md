@@ -41,5 +41,6 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Scope, Men
 A change to the Mention node or resolution updates the mentions spec, its ux.md, ADR 0015, CONTEXT.md, the shared rich-text fixtures, and tests together.
 
 ## Follow-ups
+- Prototype: `prototype/men-001-mentions` (8994024); verdict in [specs/mentions/ux.md](../../../specs/mentions/ux.md) section 2.
 - Mentions in Item and NPC Profile Keeper notes.
 - Mentions in Beats.

@@ -13,14 +13,14 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
   - Items of the Campaign.
   - Handouts of the Campaign, whether owned by a Scene or by an Item.
 - **Mention node:** a new inline Lexical node in the rich-text allowlist ([ADR 0015](../../docs/adr/0015-store-rich-text-as-validated-lexical-json.md), amended for it).
-  - Frontend: registered in `RICH_TEXT_NODES` in `frontend/src/shared/services/richText.ts`.
-  - Backend: a rule in `RichTextNodeRules.ByType` in `backend/src/ScenarioPreparation/CocAssistant.ScenarioPreparation.Domain/RichTextNodeRules.cs`, accepted only when validating Scene Keeper notes.
+  - Frontend: registered for the Scene Keeper notes rich-text profile in `frontend/src/shared/services/richText.ts`.
+  - Backend: a rule in `RichTextNodeRules` in `backend/src/ScenarioPreparation/CocAssistant.ScenarioPreparation.Domain/RichTextNodeRules.cs`, in the Scene Keeper notes rich-text profile only, so it is accepted only when validating Scene Keeper notes.
   - The node holds:
     - `targetType`: `Investigator`, `HumanNpc`, `MythosCreature`, `Item`, or `Handout`;
     - `targetId`;
     - `lastKnownName`: 1-200 characters, the name when the Mention was made or last resolved;
     - for a Handout only, `ownerType` (`Scene` or `Item`) and `ownerId`.
-  - It is a leaf, allowed wherever text is allowed.
+  - It is a leaf, allowed wherever text is allowed except inside a link.
 - **Save:** the Keeper notes endpoint ([scenario-preparation spec](../scenario-preparation/spec.md), Scene API) checks each Mention's shape only: the target type, the ids, the last known name, and the Handout owner fields. It never checks that the target exists, so a target deleted in another tab never blocks a save.
 - **Resolution:** `GET .../scenarios/{scenarioId}/scenes/{sceneId}` returns `keeperNotesMentions`, one entry per distinct target in the Keeper notes, as `{targetType, targetId, ownerType?, ownerId?, name}`.
   - `name` is the target's current name when the target exists in this Campaign.
@@ -56,7 +56,7 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
   - Item: name, holder (or "No one"), the first lines of its Player-facing description, and whether it is in play;
   - Handout: title, kind, Player-facing or Keeper-facing, its owner, and, for a Player-facing Handout of an Active or Finished Scene, how many Investigators present it reached ("Revealed to 2 of 3 present");
   - Removed target: "Removed: <lastKnownName>".
-- **UX specification:** [ux.md](ux.md), written by the UX designer skill before implementation. It covers the "@" typeahead, the hover summary and touch fallback, and the Removed state.
+- **UX specification:** [ux.md](ux.md), written by the UX designer skill before implementation. It covers the "@" typeahead, the hover summary and touch fallback, and the Removed state. Selected option and prototype verdict: [ux.md](ux.md) sections 1-2.
 - **Dependencies:**
   - Depends on [Scenario Preparation](../scenario-preparation/spec.md) for Scene Keeper notes, the Keeper notes endpoint, Non-Player Entities, Items, and Handouts.
   - Depends on Campaign Play for Approved Investigators and their Character Sheets.
