@@ -121,7 +121,9 @@ describe('ItemForm', () => {
   it('says a name over 200 characters is too long and a description with no visible text is missing (SP-UX-92)', async () => {
     render(<ItemForm {...baseProps} onSubmit={vi.fn()} />)
 
-    await userEvent.type(nameBox(), 'n'.repeat(201))
+    // Paste, not type: 201 keystrokes, each rendered twice in StrictMode, exceed the timeout under load.
+    await userEvent.click(nameBox())
+    await userEvent.paste('n'.repeat(201))
     await write(descriptionBox(), '   ')
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
 

@@ -28,22 +28,32 @@ describe('useObjectUrl', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
-  it('creates a URL for the blob', () => {
+  // Tests render in StrictMode, so mounting runs the effect twice: create, revoke, create.
+  function createdUrls(): string[] {
+    return createObjectURL.mock.results.map((call) => call.value as string)
+  }
+
+  it('creates a URL for the blob and revokes any extra one a remount made', () => {
     const blob = new Blob(['png'])
 
     const { result } = renderHook(() => useObjectUrl(blob))
 
-    expect(result.current).toBe('blob:test/1')
+    const urls = createdUrls()
     expect(createObjectURL).toHaveBeenCalledWith(blob)
+    expect(result.current).toBe(urls.at(-1))
+    urls.slice(0, -1).forEach((url) => expect(revokeObjectURL).toHaveBeenCalledWith(url))
+    expect(revokeObjectURL).not.toHaveBeenCalledWith(result.current)
   })
 
   it('revokes the URL on unmount', () => {
     const blob = new Blob(['png'])
     const { unmount } = renderHook(() => useObjectUrl(blob))
 
+    const liveUrl = createdUrls().at(-1)
+
     unmount()
 
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test/1')
+    expect(revokeObjectURL).toHaveBeenCalledWith(liveUrl)
   })
 
   it('revokes the old URL and creates a new one when the blob changes, and creates none for the same blob again', () => {
@@ -51,15 +61,21 @@ describe('useObjectUrl', () => {
     const second = new Blob(['two'])
     const { result, rerender } = renderHook(({ blob }) => useObjectUrl(blob), { initialProps: { blob: first as Blob | null } })
 
+    const firstUrl = result.current
+    const createdOnMount = createObjectURL.mock.calls.length
+
     rerender({ blob: first })
-    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(createObjectURL).toHaveBeenCalledTimes(createdOnMount)
 
     rerender({ blob: second })
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test/1')
-    expect(result.current).toBe('blob:test/2')
+    expect(revokeObjectURL).toHaveBeenCalledWith(firstUrl)
+    expect(createObjectURL).toHaveBeenLastCalledWith(second)
+    const secondUrl = result.current
+    expect(secondUrl).toBe(createdUrls().at(-1))
+    expect(secondUrl).not.toBe(firstUrl)
 
     rerender({ blob: null })
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test/2')
+    expect(revokeObjectURL).toHaveBeenCalledWith(secondUrl)
     expect(result.current).toBeNull()
   })
 })
