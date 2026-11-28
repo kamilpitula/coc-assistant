@@ -6,6 +6,7 @@ import type { SkillCatalog } from '@/campaign-play/types/RuleData'
 import type { WallEntryPage } from '@/campaign-play/types/WallEntry'
 import { rollRequestQueryKeys } from '@/roll-requests/services/rollRequestApi'
 import { sceneQueryKeys } from '@/scenario-preparation/services/sceneApi'
+import { KeeperNotesFlushProvider } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-provider'
 import { paragraph } from '@/scene-play/test-support/revealFixtures'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
 import { StoryMsal } from '@/shared/storybook/storyMsal'
@@ -62,12 +63,15 @@ function ViewStory() {
           client.setQueryData(campaignQueryKeys.wallPreview(STORY_CAMPAIGN_ID), wall)
           client.setQueryData(sceneQueryKeys.detail(STORY_CAMPAIGN_ID, scene.scenarioId, scene.sceneId), {
             keeperNotes: paragraph('Walter is in the cellar. He attacks if the door is forced.'),
+            notesVersion: 4,
           })
           client.setQueryData(campaignQueryKeys.skills(STORY_CAMPAIGN_ID), catalog)
           client.setQueryData(rollRequestQueryKeys.activeScene(STORY_CAMPAIGN_ID), [])
         }}
       >
-        <RunView campaignId={STORY_CAMPAIGN_ID} scene={scene} onPresentSaved={() => undefined} onWallEntryAdded={() => undefined} onFinishedMeanwhile={() => undefined} onRollRequested={() => undefined} />
+        <KeeperNotesFlushProvider campaignId={STORY_CAMPAIGN_ID}>
+          <RunView campaignId={STORY_CAMPAIGN_ID} scene={scene} onPresentSaved={() => undefined} onWallEntryAdded={() => undefined} onFinishedMeanwhile={() => undefined} onRollRequested={() => undefined} />
+        </KeeperNotesFlushProvider>
       </StoryProviders>
     </StoryMsal>
   )

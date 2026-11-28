@@ -1,14 +1,19 @@
+import { useEffect, useRef } from 'react'
+
 import { useCampaign } from '@/campaign-play/hooks/useCampaign'
 import { RollRequestForm } from '@/roll-requests/components/roll-request-form/roll-request-form'
 import { WaitingRolls } from '@/roll-requests/components/waiting-rolls/waiting-rolls'
+import { KeeperNotesSection, type KeeperNotesSectionHandle } from '@/scenario-preparation/components/keeper-notes-section/keeper-notes-section'
 import { useScene } from '@/scenario-preparation/hooks/useScenes'
 import type { ClosingRollCounts } from '@/roll-requests/services/waitingRollCount'
 import { ActiveSceneWall } from '@/scene-play/components/active-scene-wall/active-scene-wall'
 import { InvestigatorsPresentSection } from '@/scene-play/components/investigators-present-section/investigators-present-section'
-import { KeeperNotesSection } from '@/scene-play/components/keeper-notes-section/keeper-notes-section'
 import { MaterialLoadState } from '@/scene-play/components/material-load-state/material-load-state'
+import { useKeeperNotesFlush } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-context'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
 import { Card } from '@/shared/components/ui/card'
+import { HeadingOffsetProvider } from '@/shared/providers/heading-offset/heading-offset'
+import type { RichTextDocument } from '@/shared/types/RichText'
 
 interface RunViewProps {
   campaignId: string
@@ -86,5 +91,60 @@ function KeeperNotesRegion({ campaignId, scene }: { campaignId: string; scene: K
     return <MaterialLoadState isError={material.isError} onRetry={() => void material.refetch()} />
   }
 
-  return <KeeperNotesSection notes={material.data.keeperNotes} />
+  return (
+    <KeeperNotesEditor
+      campaignId={campaignId}
+      scene={scene}
+      keeperNotes={material.data.keeperNotes}
+      notesVersion={material.data.notesVersion}
+    />
+  )
+}
+
+/**
+ * Run's Keeper notes (specs/scene-play/ux.md section 25.1): the shared section in its collapsible mode, registered
+ * with the flush provider so Finish saves a waiting change first. The offset keeps the notes' own headings one level
+ * below the region's h2, as the read-only region did.
+ */
+function KeeperNotesEditor({
+  campaignId,
+  scene,
+  keeperNotes,
+  notesVersion,
+}: {
+  campaignId: string
+  scene: KeeperActiveScene
+  keeperNotes: RichTextDocument | null
+  notesVersion: number
+}) {
+  const flush = useKeeperNotesFlush()
+  const sectionRef = useRef<KeeperNotesSectionHandle | null>(null)
+
+  useEffect(
+    () =>
+      flush.register({
+        title: scene.title,
+        scenarioId: scene.scenarioId,
+        sceneId: scene.sceneId,
+        saveNow: () => sectionRef.current?.saveNow() ?? Promise.resolve(true),
+      }),
+    [flush, scene.title, scene.scenarioId, scene.sceneId],
+  )
+
+  return (
+    <HeadingOffsetProvider value={1}>
+      <KeeperNotesSection
+        campaignId={campaignId}
+        scenarioId={scene.scenarioId}
+        sceneId={scene.sceneId}
+        keeperNotes={keeperNotes}
+        notesVersion={notesVersion}
+        collapsible
+        sectionRef={sectionRef}
+        onLeave={(saved) =>
+          flush.reportLeave({ title: scene.title, scenarioId: scene.scenarioId, sceneId: scene.sceneId }, saved)
+        }
+      />
+    </HeadingOffsetProvider>
+  )
 }

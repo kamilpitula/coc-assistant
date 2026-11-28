@@ -7,7 +7,9 @@ import { useActiveSceneRollRequests } from '@/roll-requests/hooks/useRollRequest
 import { countClosingRolls } from '@/roll-requests/services/waitingRollCount'
 import { FinishSceneDialog } from '@/scene-play/components/finish-scene-dialog/finish-scene-dialog'
 import { useFinishActiveScene } from '@/scene-play/hooks/useActiveScene'
+import { useKeeperNotesFlush } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-context'
 import { NoActiveSceneError } from '@/scene-play/services/activeSceneApi'
+import { FINISH_NOTES_WAIT_MS, settleWithin } from '@/scene-play/services/finishNotesWait'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
 import { Button } from '@/shared/components/ui/button'
 
@@ -17,8 +19,11 @@ interface ActiveSceneHeaderProps {
   /** The sub-tabs other than Run hide the Scenario and location line (specs/scene-play/ux.md section 21.2). */
   compact: boolean
   headingRef: Ref<HTMLHeadingElement>
-  /** The Scene was finished here: the page shows "{title} finished." and the no-Active-Scene state. */
-  onFinished: (title: string) => void
+  /**
+   * The Scene was finished here: the page shows "{title} finished." and the no-Active-Scene state. `notesSaved`
+   * tells whether a waiting Keeper notes change confirmed before the finish (specs/scene-play/ux.md section 25.2).
+   */
+  onFinished: (title: string, notes: { notesSaved: boolean }) => void
   /** The Scene had been finished elsewhere: the page says so and refetches. */
   onAlreadyFinished: () => void
 }
@@ -68,32 +73,42 @@ export function ActiveSceneHeader({ campaignId, scene, compact, headingRef, onFi
 interface FinishControlProps {
   campaignId: string
   title: string
-  onFinished: (title: string) => void
+  onFinished: (title: string, notes: { notesSaved: boolean }) => void
   onAlreadyFinished: () => void
 }
 
 function FinishControl({ campaignId, title, onFinished, onAlreadyFinished }: FinishControlProps) {
   const [open, setOpen] = useState(false)
+  const [flushing, setFlushing] = useState(false)
   const finish = useFinishActiveScene(campaignId)
   const waitingRolls = useActiveSceneRollRequests(campaignId)
+  const flush = useKeeperNotesFlush()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const closedByFinish = useRef(false)
 
-  const confirm = () =>
-    finish.mutate(undefined, {
-      onSuccess: () => {
-        closedByFinish.current = true
-        setOpen(false)
-        onFinished(title)
-      },
-      onError: (error) => {
-        if (error instanceof NoActiveSceneError) {
+  // A waiting Keeper notes change is sent at once, and the finish follows whatever its outcome, at most 5 seconds
+  // later (specs/scene-play/ux.md section 25.2). A notes save never blocks or fails a finish.
+  const confirm = () => {
+    setFlushing(true)
+    void settleWithin(flush.flushBeforeFinish(), FINISH_NOTES_WAIT_MS).then((notesSaved) => {
+      finish.mutate(undefined, {
+        onSuccess: () => {
           closedByFinish.current = true
           setOpen(false)
-          onAlreadyFinished()
-        }
-      },
+          setFlushing(false)
+          onFinished(title, { notesSaved })
+        },
+        onError: (error) => {
+          setFlushing(false)
+          if (error instanceof NoActiveSceneError) {
+            closedByFinish.current = true
+            setOpen(false)
+            onAlreadyFinished()
+          }
+        },
+      })
     })
+  }
 
   return (
     <>
@@ -113,7 +128,7 @@ function FinishControl({ campaignId, title, onFinished, onAlreadyFinished }: Fin
       <FinishSceneDialog
         open={open}
         sceneTitle={title}
-        pending={finish.isPending}
+        pending={flushing || finish.isPending}
         failed={finish.isError && !(finish.error instanceof NoActiveSceneError)}
         closingRolls={countClosingRolls(waitingRolls.data)}
         onConfirm={confirm}

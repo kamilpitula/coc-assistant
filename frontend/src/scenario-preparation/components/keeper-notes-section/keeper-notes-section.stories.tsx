@@ -36,6 +36,84 @@ type Story = StoryObj<typeof meta>
 
 export const ReadingWithNotes: Story = {}
 
+// Run's collapsible reading state (specs/scene-play/ux.md section 25.1): the same section with Hide/Show and Edit.
+function RunStory() {
+  return (
+    <StoryMsal tokens="granted">
+      <StoryProviders>
+        <KeeperNotesSection campaignId="story-campaign" scenarioId="story-scenario" sceneId="story-scene" keeperNotes={notes('Walter is in the cellar.')} notesVersion={4} collapsible />
+      </StoryProviders>
+    </StoryMsal>
+  )
+}
+
+export const RunReadingOpen: Story = {
+  render: () => <RunStory />,
+}
+
+export const RunReadingCollapsed: Story = {
+  render: () => <RunStory />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Hide Keeper notes' }))
+  },
+}
+
+export const RunEditing: Story = {
+  render: () => <RunStory />,
+  play: async ({ canvasElement }) => {
+    await openEditor(within(canvasElement))
+  },
+}
+
+export const RunSaving: Story = {
+  render: () => <RunStory />,
+  play: async ({ canvasElement }) => {
+    const restore = stubNotesFetch(() => new Promise(() => undefined))
+    try {
+      const box = await openEditor(within(canvasElement))
+      await setNotes(box, 'Walter is in the cellar, twice.')
+      await within(canvasElement).findByText('Saving...')
+    } finally {
+      restore()
+    }
+  },
+}
+
+export const RunFailed: Story = {
+  render: () => <RunStory />,
+  play: async ({ canvasElement }) => {
+    const restore = stubNotesFetch(() => Promise.reject(new Error('The network is down')))
+    try {
+      const canvas = within(canvasElement)
+      await setNotes(await openEditor(canvas), 'Walter is in the cellar, twice.')
+      await canvas.findByText("Couldn't save your changes.", undefined, { timeout: 15000 })
+    } finally {
+      restore()
+    }
+  },
+}
+
+export const RunConflict: Story = {
+  render: () => <RunStory />,
+  play: async ({ canvasElement }) => {
+    const restore = stubNotesFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ keeperNotes: notes('Newer'), notesVersion: 5 }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    )
+    try {
+      const canvas = within(canvasElement)
+      await setNotes(await openEditor(canvas), 'Mine')
+      await canvas.findByText('These Keeper notes were changed in another window.')
+    } finally {
+      restore()
+    }
+  },
+}
+
 export const ReadingWithoutNotes: Story = {
   render: () => (
     <StoryMsal tokens="granted">

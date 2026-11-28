@@ -24,11 +24,13 @@ const notes = (text: string): RichTextDocument => ({
 
 const oversize = (): RichTextDocument => notes('a'.repeat(300_000))
 
-function setup(onDone: () => void = vi.fn()) {
+function setup(onDone: () => void = vi.fn(), onLeave: (saved: Promise<boolean>) => void = () => undefined) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  const hook = renderHook(() => useKeeperNotesAutosave({ campaignId: 'c1', scenarioId: 's1', sceneId: 'a1', notesVersion: 0, onDone }), { wrapper })
-  return { ...hook, onDone }
+  const hook = renderHook(() => useKeeperNotesAutosave({ campaignId: 'c1', scenarioId: 's1', sceneId: 'a1', notesVersion: 0, onDone, onLeave }), {
+    wrapper,
+  })
+  return { ...hook, onDone, onLeave }
 }
 
 describe('keeper notes autosave', () => {
@@ -360,5 +362,230 @@ describe('keeper notes autosave', () => {
     await act(() => vi.advanceTimersByTimeAsync(1000))
     await act(async () => {})
     expect(result.current.state).toEqual({ status: 'saved', baseVersion: 1 })
+  })
+
+  // PBI-SPL-010 design record, single-option decision: a change typed while a save is in flight is lost on Done.
+  it('Done confirms only after a change typed during the save is re-saved', async () => {
+    let resolveFirst!: (value: { keeperNotes: RichTextDocument | null; notesVersion: number }) => void
+    let resolveSecond!: (value: { keeperNotes: RichTextDocument | null; notesVersion: number }) => void
+    api.saveKeeperNotes.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+    api.saveKeeperNotes.mockImplementationOnce(() => new Promise((resolve) => (resolveSecond = resolve)))
+    const onDone = vi.fn()
+    const { result } = setup(onDone)
+
+    act(() => result.current.edited(notes('Cellar')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+
+    act(() => result.current.edited(notes('Cellar door')))
+    let finished!: Promise<boolean>
+    act(() => {
+      finished = result.current.finishEditing()
+    })
+
+    await act(async () => resolveFirst({ keeperNotes: notes('Cellar'), notesVersion: 1 }))
+    await act(async () => {})
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(2)
+    expect(api.saveKeeperNotes).toHaveBeenLastCalledWith('token', 'c1', 's1', 'a1', notes('Cellar door'), 1)
+    expect(onDone).not.toHaveBeenCalled()
+
+    await act(async () => resolveSecond({ keeperNotes: notes('Cellar door'), notesVersion: 2 }))
+    await act(async () => {
+      await expect(finished).resolves.toBe(true)
+    })
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(result.current.state).toEqual({ status: 'saved', baseVersion: 2 })
+  })
+
+  // PBI-SPL-010 design record: saveNow sends at once and confirms only the latest content.
+  it('saveNow confirms an idle or saved editor at once without sending', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('Cellar'), notesVersion: 1 })
+    const { result } = setup()
+
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toBe(true)
+    })
+    expect(api.saveKeeperNotes).not.toHaveBeenCalled()
+  })
+
+  it('saveNow sends a waiting change at once and resolves true once confirmed', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('Cellar'), notesVersion: 1 })
+    const onDone = vi.fn()
+    const { result } = setup(onDone)
+
+    act(() => result.current.edited(notes('Cellar')))
+    let saved!: Promise<boolean>
+    act(() => {
+      saved = result.current.saveNow()
+    })
+    // The mutation reads its token first, so the send lands after a microtask, not the 1 s debounce.
+    await act(async () => {})
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await expect(saved).resolves.toBe(true)
+    })
+    expect(result.current.state).toEqual({ status: 'saved', baseVersion: 1 })
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('saveNow resolves false at once on a failed save without touching Done', async () => {
+    api.saveKeeperNotes.mockRejectedValue(new Error('The network is down'))
+    const onDone = vi.fn()
+    const { result } = setup(onDone)
+
+    act(() => result.current.edited(notes('Cellar')))
+    let saved!: Promise<boolean>
+    act(() => {
+      saved = result.current.saveNow()
+    })
+    await act(async () => {
+      await expect(saved).resolves.toBe(false)
+    })
+    expect(result.current.state.status).toBe('retrying')
+    expect(onDone).not.toHaveBeenCalled()
+    expect(result.current.showDoneOfflineHint).toBe(false)
+  })
+
+  it('saveNow resolves false at once while offline without sending', async () => {
+    const { result } = setup()
+
+    act(() => onlineManager.setOnline(false))
+    act(() => result.current.edited(notes('Cellar')))
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toBe(false)
+    })
+    expect(api.saveKeeperNotes).not.toHaveBeenCalled()
+  })
+
+  it('saveNow resolves false at once on conflict without sending again', async () => {
+    api.saveKeeperNotes.mockRejectedValueOnce(new KeeperNotesConflictError({ keeperNotes: notes('Newer'), notesVersion: 5 }))
+    const { result } = setup()
+
+    act(() => result.current.edited(notes('Mine')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(async () => {})
+    expect(result.current.state.status).toBe('conflict')
+
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toBe(false)
+    })
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+  })
+
+  it('saveNow resolves false at once when refused, gone, or too long', async () => {
+    api.saveKeeperNotes.mockRejectedValueOnce(new SceneValidationError({}))
+    const { result } = setup()
+
+    act(() => result.current.edited(notes('Cellar')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(async () => {})
+    expect(result.current.state.status).toBe('refused')
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toBe(false)
+    })
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+
+    const gone = setup()
+    api.saveKeeperNotes.mockRejectedValueOnce(new SceneNotFoundError())
+    act(() => gone.result.current.edited(notes('Cellar')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(async () => {})
+    expect(gone.result.current.state.status).toBe('gone')
+    await act(async () => {
+      await expect(gone.result.current.saveNow()).resolves.toBe(false)
+    })
+    gone.unmount()
+
+    const long = setup()
+    act(() => long.result.current.edited(oversize()))
+    await act(async () => {
+      await expect(long.result.current.saveNow()).resolves.toBe(false)
+    })
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(2)
+    expect(long.result.current.tooLong).toBe(true)
+    long.unmount()
+  })
+
+  it('a second saveNow joins the same wait', async () => {
+    let resolveSave!: (value: { keeperNotes: RichTextDocument | null; notesVersion: number }) => void
+    api.saveKeeperNotes.mockImplementationOnce(() => new Promise((resolve) => (resolveSave = resolve)))
+    const { result } = setup()
+
+    act(() => result.current.edited(notes('Cellar')))
+    let first!: Promise<boolean>
+    let second!: Promise<boolean>
+    act(() => {
+      first = result.current.saveNow()
+      second = result.current.saveNow()
+    })
+    await act(async () => {})
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+
+    await act(async () => resolveSave({ keeperNotes: notes('Cellar'), notesVersion: 1 }))
+    await act(async () => {
+      await expect(first).resolves.toBe(true)
+      await expect(second).resolves.toBe(true)
+    })
+  })
+
+  // PBI-SPL-010 design record: onLeave reports the unmount save outcome only when something was unsaved.
+  it('onLeave reports a confirmed unmount save', async () => {
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('Cellar'), notesVersion: 1 })
+    const left: Promise<boolean>[] = []
+    const { result, unmount } = setup(vi.fn(), (saved) => {
+      left.push(saved)
+    })
+
+    act(() => result.current.edited(notes('Cellar')))
+    unmount()
+
+    expect(left).toHaveLength(1)
+    await act(async () => {
+      await expect(left[0]).resolves.toBe(true)
+    })
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+  })
+
+  it('onLeave is silent with nothing unsaved and false for a refused save', async () => {
+    api.saveKeeperNotes.mockRejectedValueOnce(new SceneValidationError({}))
+    const left: Promise<boolean>[] = []
+    const idle = setup(vi.fn(), (saved) => {
+      left.push(saved)
+    })
+    idle.unmount()
+    expect(left).toHaveLength(0)
+
+    const { result, unmount } = setup(vi.fn(), (saved) => {
+      left.push(saved)
+    })
+    act(() => result.current.edited(notes('Cellar')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    await act(async () => {})
+    expect(result.current.state.status).toBe('refused')
+    unmount()
+
+    expect(left).toHaveLength(1)
+    await act(async () => {
+      await expect(left[0]).resolves.toBe(false)
+    })
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
+  })
+
+  // PBI-SPL-010 design record, single-option decision: a change typed while a save is in flight is lost on unmount.
+  it('unmount chains a change typed during the save on the in-flight save', async () => {
+    let resolveFirst!: (value: { keeperNotes: RichTextDocument | null; notesVersion: number }) => void
+    api.saveKeeperNotes.mockImplementationOnce(() => new Promise((resolve) => (resolveFirst = resolve)))
+    api.saveKeeperNotes.mockResolvedValue({ keeperNotes: notes('Cellar door'), notesVersion: 2 })
+    const { result, unmount } = setup()
+
+    act(() => result.current.edited(notes('Cellar')))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    act(() => result.current.edited(notes('Cellar door')))
+    unmount()
+
+    await act(async () => resolveFirst({ keeperNotes: notes('Cellar'), notesVersion: 1 }))
+    await act(async () => {})
+    expect(api.saveKeeperNotes).toHaveBeenCalledTimes(2)
+    expect(api.saveKeeperNotes).toHaveBeenLastCalledWith('token', 'c1', 's1', 'a1', notes('Cellar door'), 1)
   })
 })

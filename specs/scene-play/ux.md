@@ -604,7 +604,7 @@ Scenario: The Haunting . Open in Scenario . Location Arkham, Boston Road
 
 - **Grid:** `lg:grid-cols-[minmax(0,1fr)_20rem]` with `grid-template-areas`. DOM order is Keeper notes, Investigators present, Wall; from 1024px the right column shows Wall above Investigators present. The regions are independent, so the visual reordering does not change meaning (1.3.2).
 - **Regions:** each is a `section` labelled by its `h2`, drawn as a bordered card.
-- **Keeper notes:** a `Collapsible` that starts **open**; the trigger reads "Hide Keeper notes" or "Show Keeper notes". Content and empty text as section 12. From PBI-SPL-010 the region is the `keeper-notes-section` of section 25, which keeps this Hide/Show trigger.
+- **Keeper notes:** a `Collapsible` that starts **open**; the trigger reads "Hide Keeper notes" or "Show Keeper notes". Content and empty text as section 12. From PBI-SPL-010 the region is the `keeper-notes-section` of section 25, which keeps this Hide/Show trigger. Empty text as scenario-preparation ux section 73.1 ("No Keeper notes yet.").
 - **Investigators present:** section 3, except that each name is followed by the button "Clues" (accessible name "{name}'s Clues"), which opens the `clues` side panel instead of navigating.
 - **Wall (PBI-SPL-007):** see 21.8.
 - **Future play tools** take the left column under Keeper notes. Nothing is rendered there now.
@@ -1198,9 +1198,9 @@ Saving...                                              [Done]
 - The Finish dialog (section 3 and 24.1) is unchanged; there is no extra warning.
 - **On "Finish Scene":** the button reads "Finishing...". If the notes have a waiting change or a save in flight, that save is sent at once, and the finish waits for its outcome for at most 5 seconds. The finish is then sent whatever the notes outcome. A notes save never blocks or fails a finish; the server accepts notes saves on a Finished Scene.
 - **Success with the notes saved, or with nothing unsaved:** as section 3, with the status "{title} finished.".
-- **Success with the notes not saved** (failed, offline, conflict, or still waiting after 5 seconds): the status "{title} finished." and, under it, an `Alert` (warning, `role=alert`) "Your latest Keeper notes weren't saved." with the link "Open {title} in Scenario" to the Finished Scene's page, where the notes can still be edited (scenario-preparation ux section 73.4).
+- **Success with the notes not saved** (failed, offline, conflict, or still waiting after 5 seconds): the status "{title} finished." and, under the heading, an `Alert` (warning, `role=alert`) "Your latest Keeper notes weren't saved." with the link "Open {title} in Scenario" to the Finished Scene's page, where the notes can still be edited (scenario-preparation ux section 73.4).
 - **Finish refused or failed:** as section 3. The editor stays open with its state and text.
-- **The Scene finished from another window while editing:** before Run changes to the no-Active-Scene view (section 21.1), the same "save first" step runs. A save that is not confirmed shows the same `Alert` on that view.
+- **The Scene finished from another window while editing:** Run changes to the no-Active-Scene view (section 21.1) and the waiting change is saved at once (25.3). A save that is not confirmed shows the same `Alert` on that view.
 
 ### 25.3 Leaving Run while editing
 
