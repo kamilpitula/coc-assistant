@@ -160,6 +160,17 @@ Resume a Developer with `SendMessage`. If a `ToolSearch` for it returns a
 `tool_reference`, the tool is loaded: call it. If it truly cannot be loaded,
 tell the human; do not quietly spawn a new Developer for the same work.
 
+If an interrupted Developer cannot be resumed and the human says to
+continue, free its branch before spawning a replacement. Its worktree
+usually still has the PBI branch checked out with uncommitted work, and no
+other worktree can switch to that branch. Run
+`node tools/worktrees/src/cli.ts release <old-worktree-path> --commit-wip`
+(it keeps the work as a WIP commit on the branch, then detaches). Then tell
+the new Developer to `git switch <branch>` and continue from that commit.
+Never have an agent copy files between worktrees or reset the branch.
+`node tools/worktrees/src/cli.ts list` shows which agent worktrees `prune`
+would remove; run `prune` only when the human asks.
+
 ## 6. Verifier (if warranted)
 
 Spawn the Verifier as soon as the Developer reports. It reviews a commit

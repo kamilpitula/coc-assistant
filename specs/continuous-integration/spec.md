@@ -25,6 +25,7 @@ The existing integration tests and E2E harness were written local-first against 
     | `deploy-build` | pull request touching `backend/**` or `frontend/**` | runs the shared `.github/actions/build-*` build steps with non-secret placeholders; no Azure login, no push, no secrets |
     | `backlog` | always | `npm ci`, `typecheck`, `test`, and `check` (`--check` on every PBI file, see `docs/backlog.md`) in `tools/backlog/` |
     | `ascii` | always | `npm ci`, `typecheck`, `test`, and `check` (non-ASCII characters in tracked files, minus the exclusions and baseline in `tools/ascii-check/src/asciiPolicy.ts`) in `tools/ascii-check/` |
+    | `worktrees-tool` | `tools/worktrees/**` changed | `npm test` (`node:test`, no dependencies, so no install) in `tools/worktrees/` |
     | `ci-success` | always | aggregates the results of all jobs above; the only required status check |
   - A change to `.github/workflows/**`, `.github/actions/**`, `global.json`, `.nvmrc`, or `.config/dotnet-tools.json` runs every job. A `push` to `master` runs every job.
   - Caches: NuGet packages, npm for `frontend/package-lock.json`, `e2e/package-lock.json`, `tools/backlog/package-lock.json`, `tools/ascii-check/package-lock.json`, and `tools/actionlint/package-lock.json`, Playwright browsers keyed on the Playwright version.
@@ -102,7 +103,7 @@ Scenario: Runs on master are never cancelled
 Scenario: A push to master runs every job
   Given a commit pushed to master that changes only files under docs/
   When the CI workflow runs
-  Then the backend, backend-integration, frontend, e2e, merge-reports, terraform, backlog, ascii, and actionlint jobs all run
+  Then the backend, backend-integration, frontend, e2e, merge-reports, terraform, backlog, ascii, actionlint, and worktrees-tool jobs all run
   And the deploy-build job is skipped, the single exception to running every job on master
 
 Scenario: A Terraform-only pull request skips application jobs
