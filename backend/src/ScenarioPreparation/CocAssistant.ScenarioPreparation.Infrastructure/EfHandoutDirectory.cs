@@ -1,8 +1,8 @@
 namespace CocAssistant.ScenarioPreparation.Infrastructure;
 
 /// <summary>
-/// Reads Handouts by id from the single Handouts table (ADR 0020) as one projection, scoped to the Campaign through the
-/// owning Scene or Item. Descriptions, content, and files are never read.
+/// Reads Handouts by id from the single Handouts table (ADR 0020) as two projections, one per owner, each scoped to the
+/// Campaign through its owner. Descriptions, content, and files are never read.
 /// </summary>
 public class EfHandoutDirectory : IHandoutDirectory
 {
@@ -21,15 +21,27 @@ public class EfHandoutDirectory : IHandoutDirectory
             return [];
         }
 
-        var rows = await _dbContext.Set<Handout>()
+        var sceneHandouts = await _dbContext.Set<Handout>()
             .AsNoTracking()
-            .Where(handout => ids.Contains(handout.Id)
-                && ((handout.SceneId != null && _dbContext.Scenes.Any(scene => scene.Id == handout.SceneId && scene.CampaignId == campaignId))
-                    || (handout.ItemId != null && _dbContext.Items.Any(item => item.Id == handout.ItemId && item.CampaignId == campaignId))))
-            .Select(handout => new { handout.Id, handout.Title, handout.SceneId, handout.ItemId })
+            .Where(handout => ids.Contains(handout.Id) && handout.SceneId != null)
+            .Join(
+                _dbContext.Scenes.Where(scene => scene.CampaignId == campaignId),
+                handout => handout.SceneId,
+                scene => (Guid?)scene.Id,
+                (handout, scene) => new { handout.Id, handout.Title, OwnerId = scene.Id })
             .ToListAsync(cancellationToken);
-        return rows
-            .Select(row => new HandoutIdentity(row.Id, row.Title, row.SceneId != null ? MentionOwnerType.Scene : MentionOwnerType.Item, row.SceneId ?? row.ItemId!.Value))
+        var itemHandouts = await _dbContext.Set<Handout>()
+            .AsNoTracking()
+            .Where(handout => ids.Contains(handout.Id) && handout.ItemId != null)
+            .Join(
+                _dbContext.Items.Where(item => item.CampaignId == campaignId),
+                handout => handout.ItemId,
+                item => (Guid?)item.Id,
+                (handout, item) => new { handout.Id, handout.Title, OwnerId = item.Id })
+            .ToListAsync(cancellationToken);
+        return sceneHandouts
+            .Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Scene, row.OwnerId))
+            .Concat(itemHandouts.Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Item, row.OwnerId)))
             .ToList();
     }
 }

@@ -1,6 +1,6 @@
 ---
 id: PBI-MEN-001
-status: todo
+status: done
 blocked_by: [PBI-SPL-009]
 ---
 
@@ -34,8 +34,8 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Scope, Men
 - [x] Any other rich-text field refuses the Mention node with 400.
 - [x] Resolution never returns a name from another Campaign.
 - [x] CONTEXT.md and ADR 0015 are updated.
-- [x] Unit and integration tests cover node validation, resolution, and Campaign scoping.
-- [x] Playwright E2E covers the mentions scenarios "The Keeper mentions a linked Non-Player Entity", "A Mention shows the target's current name", "A Mention of a deleted target shows as removed", "A save with a Mention of a deleted target is accepted", "Mentions are refused outside Scene Keeper notes", and "Mentions never resolve across Campaigns".
+- [x] Unit and integration tests cover node validation, resolution, and Campaign scoping. (ScenarioPreparation.Tests 1235 passed; Api.IntegrationTests green except the 6 Azurite-backed `AzureBlobHandoutFileStoreTests`, environmental, see Follow-ups.)
+- [x] Playwright E2E covers the mentions scenarios "The Keeper mentions a linked Non-Player Entity", "A Mention shows the target's current name", "A Mention of a deleted target shows as removed", "A save with a Mention of a deleted target is accepted", "Mentions are refused outside Scene Keeper notes", and "Mentions never resolve across Campaigns". (`e2e/tests/mentions.spec.ts`: 7 passed locally, including the toolbar-button and Run steps.)
 
 ## Refinement Protocol
 A change to the Mention node or resolution updates the mentions spec, its ux.md, ADR 0015, CONTEXT.md, the shared rich-text fixtures, and tests together.
@@ -44,3 +44,5 @@ A change to the Mention node or resolution updates the mentions spec, its ux.md,
 - Prototype: `prototype/men-001-mentions` (8994024); verdict in [specs/mentions/ux.md](../../../specs/mentions/ux.md) section 2.
 - Mentions in Item and NPC Profile Keeper notes.
 - Mentions in Beats.
+- Backend suite: all green except the 6 Azurite-backed `AzureBlobHandoutFileStoreTests`, which need a running emulator (pre-existing environmental gap, same as PBI-SPL-008/SPL-009 follow-ups). Confirm green in CI.
+- Verifier review (B1-B2, S-N1-S-N5) addressed on the branch: the Scene-read property-set test pins both new fields and their empty arrays; single `MentionTargetType` source; `EfHandoutDirectory` reads per-owner joins scoped by Campaign; the resolver stays a concrete collaborator (stateless, like `LinkedSceneGuard`); the adapter has a direct unit test.

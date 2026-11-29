@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react'
 
+import type { MentionTargetType } from '@/shared/components/mention-menu/mention-candidate'
+
 /** One Mention target with its current name, or a null name when the target no longer resolves. Structurally matches the Scene read's Mention entries. */
 export interface MentionNameEntry {
-  targetType: string
+  targetType: MentionTargetType
   targetId: string
   ownerType: string | null
   ownerId: string | null

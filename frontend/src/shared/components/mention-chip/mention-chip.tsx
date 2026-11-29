@@ -1,5 +1,6 @@
 import { CircleSlash, FileText, Package, Skull, UserRound, VenetianMask, type LucideIcon } from 'lucide-react'
 
+import type { MentionTargetType } from '@/shared/components/mention-menu/mention-candidate'
 import { useMentionName } from '@/shared/components/mention-chip/mention-names-context'
 import { cn } from '@/shared/components/utils'
 
@@ -12,7 +13,7 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 }
 
 interface MentionChipProps {
-  targetType: string
+  targetType: MentionTargetType
   targetId: string
   /** The name shown at insertion, and still shown when the read has no entry yet. */
   lastKnownName: string

@@ -2,12 +2,7 @@ import { DecoratorNode, type LexicalNode, type NodeKey, type SerializedLexicalNo
 import type { ReactElement } from 'react'
 
 import { MentionChip } from '@/shared/components/mention-chip/mention-chip'
-
-/** The Campaign material a Mention can point at (specs/mentions/spec.md, Mention node). */
-export type MentionTargetType = 'Investigator' | 'HumanNpc' | 'MythosCreature' | 'Item' | 'Handout'
-
-/** The owner a Handout Mention names; any other Mention carries no owner. */
-export type MentionOwnerType = 'Scene' | 'Item'
+import type { MentionOwnerType, MentionTargetType } from '@/shared/components/mention-menu/mention-candidate'
 
 /** What creating a Mention needs: its target with the name shown at insertion, and the owner for a Handout. */
 export interface MentionPayload {

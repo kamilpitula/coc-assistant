@@ -82,7 +82,7 @@ function itemRows(links: ItemLink[], names: ReadonlyMap<string, string>): Mentio
 
 function handoutRows(sceneId: string, handouts: HandoutSummary[], links: ItemLink[]): MentionCandidate[] {
   const seen = new Set<string>()
-  const own = handouts.flatMap((handout) => {
+  const sceneHandouts = handouts.flatMap((handout) => {
     if (seen.has(handout.id)) {
       return []
     }
@@ -118,7 +118,7 @@ function handoutRows(sceneId: string, handouts: HandoutSummary[], links: ItemLin
       ]
     }),
   )
-  return [...own, ...linked]
+  return [...sceneHandouts, ...linked]
 }
 
 /**
