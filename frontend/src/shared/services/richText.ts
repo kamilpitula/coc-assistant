@@ -49,6 +49,14 @@ export function richTextNodesFor(profile: RichTextProfile): ReadonlyArray<Klass<
   return profile === 'sceneKeeperNotes' ? [...RICH_TEXT_NODES, MentionNode] : [...RICH_TEXT_NODES]
 }
 
+/**
+ * The nodes the editor registers: Scene Keeper notes author Mentions, while every other field registers the Mention
+ * only so a pasted Mention flattens to its shown name through normalization instead of refusing the paste.
+ */
+export function richTextEditorNodes(profile: RichTextProfile): ReadonlyArray<Klass<LexicalNode>> {
+  return profile === 'sceneKeeperNotes' ? richTextNodesFor(profile) : [...RICH_TEXT_NODES, MentionNode]
+}
+
 /** Tailwind classes for the editor and the view, so what the Keeper edits is what the Keeper reads. */
 export const RICH_TEXT_THEME: EditorThemeClasses = {
   paragraph: 'my-2 first:mt-0 last:mb-0',

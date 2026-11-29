@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { isEmptyRichText, RICH_TEXT_NODES, richTextNodesFor, type RichTextProfile } from '@/shared/services/richText'
+import {
+  isEmptyRichText,
+  RICH_TEXT_NODES,
+  richTextEditorNodes,
+  richTextNodesFor,
+  type RichTextProfile,
+} from '@/shared/services/richText'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
 const mentionOnly: RichTextDocument = {
@@ -35,6 +41,14 @@ describe('rich-text profiles', () => {
     expect(standard).not.toContain('mention')
     expect(sceneKeeperNotes).toContain('mention')
     expect(sceneKeeperNotes).toEqual(expect.arrayContaining(standard))
+  })
+
+  it('registers the Mention in the standard editor only so a paste flattens to plain text', () => {
+    const standard = richTextEditorNodes('standard').map((node) => node.getType())
+    const sceneKeeperNotes = richTextEditorNodes('sceneKeeperNotes').map((node) => node.getType())
+
+    expect(standard).toContain('mention')
+    expect(sceneKeeperNotes).toContain('mention')
   })
 
   it('counts a Mention-only document as content', () => {

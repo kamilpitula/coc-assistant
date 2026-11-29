@@ -1,7 +1,9 @@
+import { render, screen } from '@testing-library/react'
 import { $getRoot } from 'lexical'
 import { describe, expect, it } from 'vitest'
 
 import { $createMentionNode, $isMentionNode, MentionNode } from '@/shared/components/mention-node/mention-node'
+import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
 import { createTestEditor, loadDocument, serialize } from '@/shared/test-support/richTextEditor'
 
 const handoutMention = {
@@ -65,5 +67,20 @@ describe('mention node', () => {
     loadDocument(editor, documentWithMention)
 
     expect(JSON.stringify(serialize(editor))).toContain(JSON.stringify(handoutMention).slice(1, -1))
+  })
+
+  it('decorates a Mention with the chip showing the stored name', () => {
+    const editor = createTestEditor('sceneKeeperNotes')
+    let decorated: React.ReactElement | null = null
+    editor.update(
+      () => {
+        decorated = $createMentionNode({ targetType: 'HumanNpc', targetId: 'n1', lastKnownName: 'Mr. Knott' }).decorate()
+      },
+      { discrete: true },
+    )
+
+    render(<MentionNamesProvider mentions={[]}>{decorated}</MentionNamesProvider>)
+
+    expect(screen.getByText('Mr. Knott')).toBeInTheDocument()
   })
 })

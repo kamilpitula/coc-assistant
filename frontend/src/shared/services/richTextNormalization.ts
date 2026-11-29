@@ -4,11 +4,13 @@ import { ListItemNode, ListNode } from '@lexical/list'
 import { HeadingNode } from '@lexical/rich-text'
 import { $createTextNode, mergeRegister, TabNode, TextNode, type LexicalEditor } from 'lexical'
 
+import { MentionNode } from '@/shared/components/mention-node/mention-node'
 import {
   isAllowedLinkUrl,
   RICH_TEXT_ALLOWED_FORMAT_BITS,
   RICH_TEXT_LINK_REL,
   RICH_TEXT_LINK_TARGET,
+  type RichTextProfile,
 } from '@/shared/services/richText'
 
 const TAB_AS_SPACES = '    '
@@ -64,11 +66,17 @@ function replaceTabWithSpaces(node: TabNode): void {
   node.replace($createTextNode(TAB_AS_SPACES).setFormat(node.getFormat() & RICH_TEXT_ALLOWED_FORMAT_BITS))
 }
 
+/** A Mention that reaches a field refusing Mentions becomes plain text with the shown name. */
+function flattenMention(node: MentionNode): void {
+  node.replace($createTextNode(node.getLastKnownName()))
+}
+
 /**
  * Registers the transforms that keep whatever the Keeper types or pastes inside the allowed nodes (ADR 0015
- * amendment), so the server's refusals are reached only by clients other than the editor. Returns the unregister function.
+ * amendment), so the server's refusals are reached only by clients other than the editor. Outside Scene Keeper notes a
+ * pasted Mention flattens to its shown name. Returns the unregister function.
  */
-export function registerRichTextNormalization(editor: LexicalEditor): () => void {
+export function registerRichTextNormalization(editor: LexicalEditor, profile: RichTextProfile = 'standard'): () => void {
   return mergeRegister(
     editor.registerNodeTransform(HeadingNode, normalizeHeading),
     editor.registerNodeTransform(TextNode, normalizeText),
@@ -76,5 +84,6 @@ export function registerRichTextNormalization(editor: LexicalEditor): () => void
     editor.registerNodeTransform(LinkNode, normalizeLink),
     editor.registerNodeTransform(ListNode, normalizeList),
     editor.registerNodeTransform(ListItemNode, normalizeListItem),
+    ...(profile === 'standard' ? [editor.registerNodeTransform(MentionNode, flattenMention)] : []),
   )
 }

@@ -1,6 +1,8 @@
 import { DecoratorNode, type LexicalNode, type NodeKey, type SerializedLexicalNode, type Spread } from 'lexical'
 import type { ReactElement } from 'react'
 
+import { MentionChip } from '@/shared/components/mention-chip/mention-chip'
+
 /** The Campaign material a Mention can point at (specs/mentions/spec.md, Mention node). */
 export type MentionTargetType = 'Investigator' | 'HumanNpc' | 'MythosCreature' | 'Item' | 'Handout'
 
@@ -77,6 +79,26 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     return this.__lastKnownName
   }
 
+  getTargetType(): MentionTargetType {
+    return this.__targetType
+  }
+
+  getTargetId(): string {
+    return this.__targetId
+  }
+
+  getLastKnownName(): string {
+    return this.__lastKnownName
+  }
+
+  getOwnerType(): MentionOwnerType | null {
+    return this.__ownerType
+  }
+
+  getOwnerId(): string | null {
+    return this.__ownerId
+  }
+
   createDOM(): HTMLElement {
     return globalThis.document.createElement('span')
   }
@@ -91,7 +113,7 @@ export class MentionNode extends DecoratorNode<ReactElement> {
   }
 
   decorate(): ReactElement {
-    return <span data-mention-target-type={this.__targetType}>{this.__lastKnownName}</span>
+    return <MentionChip targetType={this.__targetType} targetId={this.__targetId} lastKnownName={this.__lastKnownName} />
   }
 }
 

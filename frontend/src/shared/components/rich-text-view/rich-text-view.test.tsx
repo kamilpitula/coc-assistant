@@ -1,8 +1,9 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
 import { HeadingOffsetProvider } from '@/shared/providers/heading-offset/heading-offset'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
@@ -93,5 +94,73 @@ describe('RichTextView', () => {
 
     expect(container.querySelector('h6')).toHaveTextContent('Heading')
     expect(container.querySelector('h5')).toBeNull()
+  })
+
+  it('shows a Mention chip with its resolved name for the Scene Keeper notes profile', () => {
+    const mentionDocument: RichTextDocument = {
+      root: {
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'mention',
+                version: 1,
+                targetType: 'HumanNpc',
+                targetId: 'n1',
+                lastKnownName: 'Old name',
+                ownerType: null,
+                ownerId: null,
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    render(
+      <MentionNamesProvider
+        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name: 'Mr. Knott' }]}
+      >
+        <RichTextView document={mentionDocument} profile="sceneKeeperNotes" />
+      </MentionNamesProvider>,
+    )
+
+    expect(screen.getByText('Mr. Knott')).toBeInTheDocument()
+  })
+
+  it('shows a removed Mention chip when the target resolves to null', () => {
+    const mentionDocument: RichTextDocument = {
+      root: {
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'mention',
+                version: 1,
+                targetType: 'HumanNpc',
+                targetId: 'n1',
+                lastKnownName: 'Mr. Knott',
+                ownerType: null,
+                ownerId: null,
+              },
+            ],
+          },
+        ],
+      },
+    }
+
+    render(
+      <MentionNamesProvider
+        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name: null }]}
+      >
+        <RichTextView document={mentionDocument} profile="sceneKeeperNotes" />
+      </MentionNamesProvider>,
+    )
+
+    expect(screen.getByText('Removed: Mr. Knott')).toBeInTheDocument()
   })
 })

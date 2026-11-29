@@ -16,8 +16,9 @@ import {
   isEmptyRichText,
   RICH_TEXT_LINK_REL,
   RICH_TEXT_LINK_TARGET,
-  RICH_TEXT_NODES,
+  richTextEditorNodes,
   RICH_TEXT_THEME,
+  type RichTextProfile,
 } from '@/shared/services/richText'
 import { registerRichTextNormalization } from '@/shared/services/richTextNormalization'
 import {
@@ -46,11 +47,13 @@ interface RichTextEditorProps {
   initialValue: RichTextDocument | null
   /** Called after each content change (not selection changes) with the document, or null when it is empty. */
   onChange: (value: RichTextDocument | null) => void
+  /** The rich-text profile: only Scene Keeper notes author Mentions (default 'standard'). */
+  profile?: RichTextProfile
 }
 
-function NormalizationPlugin() {
+function NormalizationPlugin({ profile }: { profile: RichTextProfile }) {
   const [editor] = useLexicalComposerContext()
-  useEffect(() => registerRichTextNormalization(editor), [editor])
+  useEffect(() => registerRichTextNormalization(editor, profile), [editor, profile])
   return null
 }
 
@@ -105,10 +108,10 @@ function ToolbarPlugin() {
  * editable area limited to the allowed nodes. Tab and Shift+Tab leave the editor (SP-A11Y-14), because no tab or
  * indentation plugin is registered.
  */
-export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid, initialValue, onChange }: RichTextEditorProps) {
+export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid, initialValue, onChange, profile = 'standard' }: RichTextEditorProps) {
   const [initialConfig] = useState(() => ({
     namespace: 'rich-text-editor',
-    nodes: [...RICH_TEXT_NODES],
+    nodes: [...richTextEditorNodes(profile)],
     theme: RICH_TEXT_THEME,
     editorState: initialValue ? JSON.stringify(initialValue) : undefined,
     onError: (error: Error) => {
@@ -138,7 +141,7 @@ export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid
       <HistoryPlugin />
       <ListPlugin />
       <LinkPlugin validateUrl={isAllowedLinkUrl} attributes={LINK_ATTRIBUTES} />
-      <NormalizationPlugin />
+      <NormalizationPlugin profile={profile} />
       <OnChangePlugin
         ignoreSelectionChange
         onChange={(editorState) => {

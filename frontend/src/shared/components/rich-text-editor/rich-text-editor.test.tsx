@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { $createMentionNode } from '@/shared/components/mention-node/mention-node'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
 import { RichTextEditor } from './rich-text-editor'
@@ -136,5 +137,45 @@ describe('RichTextEditor', () => {
     renderEditor({ editorRef })
 
     expect(editorRef.current).toBe(editable())
+  })
+
+  it('keeps an inserted Mention in the Scene Keeper notes profile', async () => {
+    const onChange = renderEditor({ profile: 'sceneKeeperNotes' })
+    const editor = editable().__lexicalEditor as LexicalEditor
+
+    await act(async () => {
+      editor.update(() => {
+        $getRoot()
+          .clear()
+          .append(
+            $createParagraphNode().append(
+              $createMentionNode({ targetType: 'HumanNpc', targetId: 'n1', lastKnownName: 'Mr. Knott' }),
+            ),
+          )
+      })
+    })
+
+    expect(JSON.stringify(onChange.mock.calls.at(-1)?.[0])).toContain('"type":"mention"')
+  })
+
+  it('flattens an inserted Mention to plain text in the standard profile', async () => {
+    const onChange = renderEditor()
+    const editor = editable().__lexicalEditor as LexicalEditor
+
+    await act(async () => {
+      editor.update(() => {
+        $getRoot()
+          .clear()
+          .append(
+            $createParagraphNode().append(
+              $createMentionNode({ targetType: 'HumanNpc', targetId: 'n1', lastKnownName: 'Mr. Knott' }),
+            ),
+          )
+      })
+    })
+
+    const saved = JSON.stringify(onChange.mock.calls.at(-1)?.[0])
+    expect(saved).toContain('Mr. Knott')
+    expect(saved).not.toContain('"type":"mention"')
   })
 })
