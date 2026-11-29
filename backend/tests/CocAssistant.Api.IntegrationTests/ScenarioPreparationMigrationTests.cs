@@ -118,7 +118,7 @@ public class ScenarioPreparationMigrationTests : IAsyncLifetime
         Assert.Equal(("Walter Corbitt's diary", campaignId), (stored!.Name, stored.CampaignId));
         var handout = Assert.Single(stored.Handouts);
         Assert.Equal((item.Id, (Guid?)null, "The last entry"), (handout.ItemId, handout.SceneId, handout.Title));
-        Assert.Equal([new ItemSummary(item.Id, "Walter Corbitt's diary", 1)], listed);
+        Assert.Equal([new ItemSummary(item.Id, "Walter Corbitt's diary", 1, null)], listed);
     }
 
     [Fact]

@@ -42,6 +42,7 @@ public static class ScenarioPreparationInfrastructureServiceCollectionExtensions
         services.AddScoped<NonPlayerEntityLinkService>();
         services.AddScoped<ItemService>();
         services.AddScoped<ItemLinkService>();
+        services.AddScoped<MentionTargetService>();
         services.AddScoped<HandoutOwnerLocator>();
         services.AddScoped<HandoutService>();
         services.AddScoped<HandoutFileService>();
