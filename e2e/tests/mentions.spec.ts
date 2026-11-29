@@ -154,6 +154,53 @@ test.describe('Mentions in Scene Keeper notes', () => {
     })
   })
 
+  test('The Mention menu opens next to the caret', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Caret')
+    const tall = {
+      root: {
+        type: 'root',
+        version: 1,
+        children: ['Line one', 'Line two', 'Line three', 'Line four', 'Line five', 'Line six'].map((text) => ({
+          type: 'paragraph',
+          version: 1,
+          children: [{ type: 'text', version: 1, text }],
+        })),
+      },
+    }
+    await saveNotesViaApi(page.request, table.campaignId, table.scenarioId, table.sceneId, table.bearer, tall, 0)
+
+    await test.step('the listbox sits within a line of the caret, not below the editor', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).getByText('Line three').click()
+      await page.keyboard.type(' @kno')
+      const listbox = page.getByRole('listbox', { name: 'Mention suggestions' })
+      await expect(listbox).toBeVisible()
+
+      const caret = await page.evaluate(() => {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0) {
+          return null
+        }
+        const rect = selection.getRangeAt(0).getBoundingClientRect()
+        return { x: rect.x, top: rect.top, bottom: rect.bottom }
+      })
+      const menuBox = await listbox.boundingBox()
+      expect(caret).not.toBeNull()
+      expect(menuBox).not.toBeNull()
+      if (caret === null || menuBox === null) {
+        return
+      }
+      // The plugin puts the menu 3px below the caret and flips it the same distance above when there is no room;
+      // 24px is one editor line (20px) plus slack. Horizontally the menu left-aligns with the "@" that opens it, up to
+      // a short query before the caret ("@kno" measures about 36px); 64px pins it there plus rounding.
+      const nearBelow = menuBox.y >= caret.bottom - 4 && menuBox.y <= caret.bottom + 24
+      const nearAbove = menuBox.y + menuBox.height >= caret.top - 24 && menuBox.y + menuBox.height <= caret.top + 4
+      expect(nearBelow || nearAbove).toBe(true)
+      expect(menuBox.x).toBeLessThanOrEqual(caret.x + 4)
+      expect(caret.x - menuBox.x).toBeLessThanOrEqual(64)
+    })
+  })
+
   test('A Mention shows the target current name', async ({ page }) => {
     const table = await prepareMentionTable(page, 'Rename')
     await saveNotesViaApi(

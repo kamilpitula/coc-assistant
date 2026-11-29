@@ -9,7 +9,9 @@ import {
   type TextNode,
 } from 'lexical'
 import { FileText, Package, Skull, UserRound, VenetianMask, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode, type RefObject } from 'react'
+
+import { createPortal } from 'react-dom'
 
 import type { MentionCandidate } from '@/shared/components/mention-menu/mention-candidate'
 import { insertMentionCandidate, MentionMenuOption } from '@/shared/components/mention-menu/mention-menu-option'
@@ -114,9 +116,8 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
   }, [editor, menuId, query])
 
   const renderMenu: MenuRenderFn<MentionMenuOption> = useCallback(
-    (anchorElementRef, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }, matchingString) => {
-      void anchorElementRef
-      return (
+    (anchorElementRef, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }, matchingString) => (
+      <MentionMenuPortal anchorElementRef={anchorElementRef}>
         <MentionMenuList
           menuId={menuId}
           matchingString={matchingString}
@@ -127,8 +128,8 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
           onHighlight={setHighlightedIndex}
           onSelect={selectOptionAndCleanUp}
         />
-      )
-    },
+      </MentionMenuPortal>
+    ),
     [candidates, investigatorsState, menuId, options],
   )
 
@@ -146,6 +147,24 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
 
 function optionId(menuId: string, option: MentionMenuOption): string {
   return `${menuId}-${option.key}`
+}
+
+/**
+ * Renders the menu into the plugin's positioned anchor element at the caret, instead of in place inside the editor.
+ * The plugin positions that container under the caret and flips it above when there is no room.
+ */
+export function MentionMenuPortal({
+  anchorElementRef,
+  children,
+}: {
+  anchorElementRef: RefObject<HTMLElement | null>
+  children: ReactNode
+}) {
+  const [target, setTarget] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    setTarget(anchorElementRef.current)
+  }, [anchorElementRef])
+  return target === null ? null : createPortal(children, target)
 }
 
 interface MentionMenuListProps {
