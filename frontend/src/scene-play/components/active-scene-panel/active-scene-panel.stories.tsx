@@ -61,6 +61,8 @@ const material: Scene = {
   ],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 function HostStory({ search }: { search?: string }) {

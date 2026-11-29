@@ -1,0 +1,198 @@
+# UX: Mentions
+
+Behavior: [spec.md](spec.md). Covers PBI-MEN-001 (this Scene's material: insert, show, Removed), PBI-MEN-002 (rest of the Campaign in the menu), PBI-MEN-003 (click), and PBI-MEN-004 (hover summary). Surfaces: the `keeper-notes-section` on the Scene page and on Run ([scenario-preparation ux](../scenario-preparation/ux.md) section 73, [scene-play ux](../scene-play/ux.md) section 25). Keeper-only throughout.
+
+## 1. Decision
+
+Option A (grouped menu and inline chips) plus Option C's "Mention" toolbar button, chosen 2026-11-29 after the prototype below. Alternatives considered:
+- **Option B (flat ranked menu, "@name" text tokens):** not selected. In this theme the primary colour is near-black, so a Mention differed from body text only by "@" and a dotted underline, next to solid-underlined web links. The struck-through Removed name was harder to read.
+- **Option C (type-first menu with counts):** not selected, except its toolbar button. Browsing by type costs keystrokes when the Keeper knows the name, and it needs a custom nested menu inside Lexical's single-level typeahead.
+
+Design record: [docs/mentions/issues/01-mention-this-scenes-material.design.md](../../docs/mentions/issues/01-mention-this-scenes-material.design.md).
+
+## 2. Prototype validation
+
+- **Question:** how should the "@" menu be grouped, and how should a Mention and a Removed Mention look in Keeper notes?
+- **Branch:** UI. Throwaway branch `prototype/men-001-mentions` (commit 8994024), never merged: `?variant=a|b|c` on the Scene page, and the Storybook stories "Prototype/MEN-001 Mentions" (A, B, C, all side by side, and 320px).
+- **Verdict:** Option A plus C's "Mention" toolbar button. The CONTEXT.md _Avoid_ wording for Mention is scoped so it does not rename Non-Player Entity link or Item link.
+- **Date:** 2026-11-29. **Deciding human:** the project owner.
+
+## 3. Terms
+
+Mention (root [CONTEXT.md](../../CONTEXT.md)). UI copy uses "mention" as a verb and never "tag" or "link" for a Mention.
+
+## 4. Inserting a Mention (MEN-001; MEN-002 adds a group)
+
+### 4.1 Entry points
+
+- **"@":** typing "@" in the Scene Keeper notes editor at the start of a block or after a space or "(". An "@" inside a word (an email address) does nothing. Nothing opens inside a web link.
+- **Toolbar button "Mention"** (`AtSign` icon, `sr-only` name "Mention"):
+  - It is a fourth group after Link, inside the Formatting toolbar's single tab stop and Arrow-key order. It is a plain button without `aria-pressed`.
+  - It inserts "@" at the caret, with a leading space when the character before the caret is not a space, and the menu opens. With text selected, the caret first moves to the end of the selection.
+  - Inside a web link it is `aria-disabled` with the accessible name "Mention (not available in a link)".
+- **Scene create form:** its Keeper notes editor has neither, because the Scene has no material yet.
+
+### 4.2 Menu (`mention-menu`)
+
+```
+THIS SCENE
+Investigators
+  [icon] Harvey Walters          Investigator present
+Non-Player Entities
+  [icon] Mr. Knott               Human NPC
+  [icon] Ghoul                   Mythos Creature
+Items
+  [icon] Walter Corbitt's diary  Item, held by Harvey Walters
+Handouts
+  [icon] The front door          Handout of this Scene
+  [icon] Diary page              Handout of Walter Corbitt's diary
+REST OF THE CAMPAIGN             (MEN-002)
+...                              Handouts grouped as "Handouts of {owner title}"
+```
+
+- **Placement:**
+  - A popover under the caret that flips above when there is no room.
+  - 20rem wide, at most calc(100vw - 2rem); at most 20rem tall, then it scrolls.
+  - At 320px it spans the editor's width.
+- **Structure:**
+  - A group heading ("This Scene", later "Rest of the Campaign").
+  - Then type subheadings in a fixed order: Investigators, Non-Player Entities, Items, Handouts.
+  - Rows within a subheading are sorted by name.
+- **Rows:** an `aria-hidden` type icon, the name, and a muted detail line. Rows are at least 40px tall.
+  - Icons: Investigator `UserRound`, Human NPC `VenetianMask`, Mythos Creature `Skull`, Item `Package`, Handout `FileText`.
+  - Detail lines:
+    - Investigator: "Investigator present", or "Approved Investigator" while the Scene is Prepared.
+    - Human NPC or Mythos Creature: the type.
+    - Item: "Item", plus ", held by {name}" when held.
+    - Handout: "Handout of this Scene" or "Handout of {Item name}".
+- **One row per target:** a profile linked twice appears once.
+- **Filter:** the text after "@" filters the rows.
+  - It holds up to 40 characters and may contain spaces and punctuation.
+  - It matches case-insensitively anywhere in the name.
+  - Two spaces in a row or a new line close the menu.
+- **Keys:**
+  - ArrowDown and ArrowUp move and wrap; the first row starts highlighted.
+  - Enter or Tab inserts.
+  - Escape closes the menu and leaves "@text" as plain text. The menu does not reopen until a new "@" is typed.
+  - A pointer click or tap on a row inserts.
+  - Focus stays in the editor throughout.
+- **States:**
+  - Scene with no material: "Nothing in this Scene to mention yet." (MEN-002: "Nothing to mention yet.")
+  - No match: "No matches in this Scene." (MEN-002: "No matches.")
+  - Investigator names loading: the Investigators subheading holds the non-selectable row "Loading Investigators...".
+  - Investigator names failed: the row "Couldn't load Investigators."; the other groups still work.
+- **Insert:** "@text" is replaced by the Mention chip and one space, and the caret goes after the space. Autosave follows [scenario-preparation ux](../scenario-preparation/ux.md) section 73.2.
+
+## 5. How a Mention looks (MEN-001)
+
+- **Chip (`mention-chip`), the same in the editor and in reading:**
+  - An inline span with a rounded 1px border and a muted background, normal weight, the `aria-hidden` type icon, then the name.
+  - It wraps across lines (`box-decoration-break: clone`).
+  - Web links keep their solid underline, so the two never look alike.
+- **Name shown:**
+  - The resolved current name, when the Scene read has one.
+  - "Removed: {lastKnownName}", when the target resolves to null.
+  - The stored lastKnownName, when the read has no entry yet (a Mention just inserted, or notes from a conflict reload).
+- **Removed chip:**
+  - A dashed border, muted text, and an `aria-hidden` CircleSlash icon instead of the type icon, with the text "Removed: Mr. Knott".
+  - Never a link and never focusable.
+- **In the editor:**
+  - A chip is atomic: the caret cannot enter it, and Backspace or Delete removes it whole.
+  - It has no hover, focus, or click behavior; those exist only in the reading state.
+- **On opening the editor:**
+  - Mentions whose target still exists take the current name as lastKnownName.
+  - This is not a change and saves nothing by itself; it is saved with the Keeper's next edit.
+- **Copy and paste:**
+  - Into other Scene Keeper notes, a pasted Mention stays a Mention.
+  - Into any other rich-text field, it becomes plain text with the shown name.
+
+## 6. Click (MEN-003)
+
+- **Element:** in the reading state, a live chip is an `a` whose href is the target's page ([spec.md](spec.md), Click), so Ctrl, Cmd, and middle click open a new tab.
+- **Plain click or Enter:** follows spec Click.
+  - On the Keeper's Active Scene page: the side panel when one fits.
+  - Anywhere else: the target's page.
+- **Look:** pointer cursor, a 2px focus ring, and an underline on the name on hover.
+
+## 7. Hover summary (MEN-004)
+
+- **Where:** only on a live chip in the reading state.
+- **Opening and closing:**
+  - Opens on pointer hover after 300ms, and at once on keyboard focus.
+  - Closes 200ms after the pointer leaves both the chip and the card, on blur, and on Escape (WCAG 1.4.13).
+- **Card:**
+  - A Radix HoverCard with text-only content; nothing inside is focusable.
+  - 18rem wide, at most calc(100vw - 2rem).
+  - The first line is the type icon and the name in semibold, then a `dl` with the facts from spec Hover summary.
+  - Loading: a skeleton for the facts. Failure: "Couldn't load this summary."
+- **Screen readers:** once loaded, the chip's `aria-describedby` points at a visually hidden copy of the facts, so focus announces them. (This assumes Radix HoverCard content is not exposed to assistive technology; to be verified in MEN-004.)
+- **Touch (no hover):**
+  - A tap opens the same content in a Radix Popover, with an "Open {name}" link to the target's page.
+  - A tap outside or Escape closes it. The tap never navigates by itself.
+- **Removed chip:** no card; its text already says everything.
+
+## 8. Content
+
+| Key | Copy |
+|---|---|
+| Toolbar button | Mention (icon only; `sr-only` name) |
+| Editing hint | Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material. (MEN-002: "...to mention people and material.") |
+| Menu groups | This Scene / Rest of the Campaign |
+| Menu subheadings | Investigators / Non-Player Entities / Items / Handouts / Handouts of {owner} |
+| Row details | Investigator present / Approved Investigator / Human NPC / Mythos Creature / Item / Item, held by {name} / Handout of this Scene / Handout of {Item} |
+| Menu states | Nothing in this Scene to mention yet. / No matches in this Scene. / Loading Investigators... / Couldn't load Investigators. |
+| Live region | {n} suggestions / No matches |
+| Removed | Removed: {lastKnownName} |
+| Summary failure | Couldn't load this summary. |
+| Touch link | Open {name} |
+
+## 9. Component mapping
+
+| Element | Component |
+|---|---|
+| Menu | New `mention-menu`, rendered through Lexical `LexicalTypeaheadMenuPlugin` (no shadcn combobox exists) |
+| Chip | New `mention-chip` (not `Badge`, which is `inline-flex` and cannot wrap) |
+| Node | New Lexical `MentionNode` (DecoratorNode), registered only for the Scene Keeper notes rich-text profile |
+| Toolbar button | Existing `rich-text-toolbar`, one optional button |
+| Hover card and touch popover | New `ui/hover-card` and `ui/popover` (Radix), MEN-004 |
+| Icons | lucide-react, already used |
+
+## 10. Storybook
+
+- **`mention-chip`:** every type, Removed, and a long wrapping name.
+- **`mention-menu`:** grouped, filtered, empty, no match, Investigators loading, Investigators failed, and 320px.
+- **`rich-text-toolbar`:** with Mention.
+- **`keeper-notes-section`:** reading and editing with Mentions.
+
+## 11. UX acceptance criteria
+
+- **MEN-UX-1 (001)** Typing "@" at a word start in Scene Keeper notes opens the menu with this Scene's material under "This Scene", subheaded Investigators, Non-Player Entities, Items, and Handouts. An "@" inside a word or inside a web link opens nothing.
+- **MEN-UX-2 (001)** A Prepared Scene offers its Campaign's Approved Investigators. An Active or Finished Scene offers its Investigators present. A Submitted Investigator is never offered.
+- **MEN-UX-3 (001)** Typing after "@" filters case-insensitively anywhere in the name. "@kno" offers "Mr. Knott".
+- **MEN-UX-4 (001)** Enter, Tab, or a tap inserts a chip with the name and a following space. Escape closes the menu and leaves the typed text.
+- **MEN-UX-5 (001)** The toolbar button Mention inserts "@" and opens the menu. In a web link it is unavailable.
+- **MEN-UX-6 (001)** After saving and reloading, the chip shows the target's current name. A renamed target shows its new name.
+- **MEN-UX-7 (001)** A deleted target, or one outside this Campaign, shows "Removed: {last known name}" in a dashed chip that is not a link.
+- **MEN-UX-8 (001)** A save is never refused because a target was deleted. The status reaches "All changes saved".
+- **MEN-UX-9 (001)** Backspace after a chip removes it whole.
+- **MEN-UX-10 (002)** "Rest of the Campaign" follows "This Scene", and its Handouts are grouped by owner.
+- **MEN-UX-11 (003)** Click and modifier click behave as spec Click. A Removed chip is not a link.
+- **MEN-UX-12 (004)** Hover or focus shows the summary for the target type, and Escape closes it. On touch, a tap shows it with "Open {name}".
+
+## 12. Accessibility acceptance criteria
+
+- **MEN-A11Y-1** Focus stays in the editor while the menu is open. The editor has `aria-controls`, `aria-expanded`, and `aria-activedescendant` pointing at the highlighted `option` of a `listbox` named "Mention suggestions". Headings are presentational group labels (4.1.2).
+- **MEN-A11Y-2** The highlighted row shows a background and a 4px left rule, not colour alone (1.4.1, 2.4.7).
+- **MEN-A11Y-3** Rows and the Mention button are at least 24 by 24 CSS px (40 used) (2.5.8).
+- **MEN-A11Y-4** A polite live region announces "{n} suggestions" or "No matches" as the filter changes (4.1.3).
+- **MEN-A11Y-5** The menu conveys type in text, not only by icon. Chip icons are `aria-hidden`. Removed is conveyed by the text "Removed:" (1.1.1, 1.4.1).
+- **MEN-A11Y-6** Chip text and Removed text are at least 4.5:1. The chip border is decorative (1.4.3, 1.4.11).
+- **MEN-A11Y-7** At 320px and 200% zoom the menu fits and chips wrap, without horizontal scrolling (1.4.10).
+- **MEN-A11Y-8 (003)** A live chip is a link whose accessible name is the shown name, with a visible focus ring (2.4.4, 2.4.7).
+- **MEN-A11Y-9 (004)** The summary meets 1.4.13: dismissible with Escape, hoverable, and persistent. Its facts reach screen readers on focus and are never the only route to information that is not also on the target's page.
+
+## 13. Open decisions and research gaps
+
+- **MEN-004:** confirm Radix HoverCard's keyboard and screen-reader exposure. MEN-A11Y-9 fixes the required behavior whatever the library does.
+- **MEN-003:** navigating to a Scene-owned Handout needs its Scenario id, so the resolution entry may need to carry it (see the design record, Notes for later PBIs).
+- **Research gap:** whether Keepers want "@" to search the whole Campaign first during play. MEN-002 ranks this Scene first, by spec.

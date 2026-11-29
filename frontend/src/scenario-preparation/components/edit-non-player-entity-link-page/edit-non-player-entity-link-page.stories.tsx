@@ -33,6 +33,8 @@ const scene: Scene = {
   ],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 interface StoryArgs {

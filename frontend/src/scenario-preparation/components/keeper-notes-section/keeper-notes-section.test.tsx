@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { KeeperNotesConflictError, SceneNotFoundError, SceneValidationError } from '@/scenario-preparation/services/sceneApi'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
-import { KeeperNotesSection, type KeeperNotesSectionHandle } from './keeper-notes-section'
+import { KeeperNotesSection, type KeeperNotesSectionHandle, type SceneMentionMaterial } from './keeper-notes-section'
 
 // specs/scenario-preparation/ux.md section 73; SP-UX-110 to SP-UX-115 and SP-A11Y-61 to SP-A11Y-66.
 
@@ -495,5 +495,111 @@ describe('KeeperNotesSection', () => {
 
     expect(api.saveKeeperNotes).toHaveBeenCalledTimes(1)
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
+  })
+})
+
+// Mentions in Scene Keeper notes (specs/mentions/ux.md sections 4 and 5; MEN-UX-1 to MEN-UX-9, MEN-A11Y-1 to MEN-A11Y-7).
+const mentionNotes = (lastKnownName: string): RichTextDocument => ({
+  root: {
+    type: 'root',
+    children: [
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'mention',
+            version: 1,
+            targetType: 'HumanNpc',
+            targetId: 'n1',
+            lastKnownName,
+            ownerType: null,
+            ownerId: null,
+          },
+        ],
+      },
+    ],
+  },
+})
+
+const mentionMaterial = (name: string | null): SceneMentionMaterial => ({
+  status: 'Prepared',
+  investigatorsPresent: [],
+  nonPlayerEntityLinks: [],
+  itemLinks: [],
+  handouts: [],
+  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name }],
+})
+
+vi.mock('@/campaign-play/hooks/useApprovedInvestigatorNames', () => ({
+  useApprovedInvestigatorNames: () => ({ names: new Map([['harvey', 'Harvey Walters']]), isError: false, refetch: vi.fn() }),
+}))
+
+describe('KeeperNotesSection mentions', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows a Mention chip with the resolved current name in reading', () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    expect(screen.getByText('Mr. Knott')).toBeInTheDocument()
+    expect(screen.queryByText('Old name')).not.toBeInTheDocument()
+  })
+
+  it('shows a removed Mention chip when the target resolves to null', () => {
+    setup(undefined, { keeperNotes: mentionNotes('Mr. Knott'), mentionMaterial: mentionMaterial(null) })
+
+    expect(screen.getByText('Removed: Mr. Knott')).toBeInTheDocument()
+  })
+
+  it('shows the stored name as a live chip when the read has no entry yet', () => {
+    setup(undefined, {
+      keeperNotes: mentionNotes('Mr. Knott'),
+      mentionMaterial: { ...mentionMaterial('Mr. Knott'), keeperNotesMentions: [] },
+    })
+
+    expect(screen.getByText('Mr. Knott')).toBeInTheDocument()
+    expect(screen.queryByText(/Removed:/)).not.toBeInTheDocument()
+  })
+
+  it('names Mentioning in the editing hint for Scene material', async () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(editorBox()).toHaveAccessibleDescription(
+      "Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material.",
+    )
+  })
+
+  it('offers the Mention toolbar button while editing Scene material', async () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(screen.getByRole('button', { name: 'Mention' })).toBeInTheDocument()
+  })
+
+  it('hides the Mention toolbar button without Scene material', async () => {
+    setup()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(screen.queryByRole('button', { name: 'Mention' })).not.toBeInTheDocument()
+  })
+
+  it('takes the current name as the last known name when the editor opens', async () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(editorBox()).toHaveTextContent('Mr. Knott')
+    expect(editorBox()).not.toHaveTextContent('Old name')
   })
 })

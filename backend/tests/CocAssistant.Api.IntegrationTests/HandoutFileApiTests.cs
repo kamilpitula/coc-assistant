@@ -585,8 +585,10 @@ public class HandoutFileApiTests : IClassFixture<IdentityApiFactory>, IAsyncLife
         var loaded = await GetSceneAsync(client, scene, "file-keeper-23");
 
         Assert.Equal(
-            ["finishedAt", "handouts", "id", "itemLinks", "keeperNotes", "location", "nonPlayerEntityLinks", "notesVersion", "startedAt", "status", "title"],
+            ["finishedAt", "handouts", "id", "investigatorsPresent", "itemLinks", "keeperNotes", "keeperNotesMentions", "location", "nonPlayerEntityLinks", "notesVersion", "startedAt", "status", "title"],
             PropertyNames(loaded).Order());
+        Assert.Equal(0, loaded.GetProperty("investigatorsPresent").GetArrayLength());
+        Assert.Equal(0, loaded.GetProperty("keeperNotesMentions").GetArrayLength());
         Assert.DoesNotContain("plan.png", loaded.GetRawText());
     }
 

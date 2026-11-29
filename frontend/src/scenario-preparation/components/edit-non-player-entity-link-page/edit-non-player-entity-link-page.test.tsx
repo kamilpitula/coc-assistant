@@ -49,6 +49,8 @@ const scene: Scene = {
   ],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 const editing = (overrides: Record<string, unknown> = {}) => ({ mutate, isPending: false, isError: false, error: null, ...overrides })

@@ -8,7 +8,7 @@ import type { EditorConfig, EditorThemeClasses, Klass, LexicalNode, LexicalNodeR
 import { useContext, useState } from 'react'
 
 import { HeadingOffsetContext } from '@/shared/providers/heading-offset/heading-offset-context'
-import { RICH_TEXT_NODES, RICH_TEXT_THEME } from '@/shared/services/richText'
+import { richTextNodesFor, RICH_TEXT_THEME, type RichTextProfile } from '@/shared/services/richText'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
 /** The largest combined offset: the stored h3 and h4 still render, clamped at h6. */
@@ -30,7 +30,7 @@ function offsetTheme(offset: number): EditorThemeClasses {
   }
 }
 
-function offsetNodes(offset: number): ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplacement> {
+function offsetNodes(offset: number, profile: RichTextProfile): ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplacement> {
   /** Renders a heading lower, only in the read-only view; the stored document keeps its level (ADR 0015). */
   class OffsetHeadingNode extends HeadingNode {
     $config() {
@@ -49,7 +49,7 @@ function offsetNodes(offset: number): ReadonlyArray<Klass<LexicalNode> | Lexical
   }
 
   return [
-    ...RICH_TEXT_NODES,
+    ...richTextNodesFor(profile),
     OffsetHeadingNode,
     {
       replace: HeadingNode,
@@ -63,6 +63,8 @@ interface RichTextViewProps {
   document: RichTextDocument
   /** Shifts every heading down this many levels (default 0). A section under an h2 and an h3 passes 1: Heading is h4. */
   headingOffset?: 0 | 1 | 2 | 3
+  /** The rich-text profile: only Scene Keeper notes render Mentions (default 'standard'). */
+  profile?: RichTextProfile
 }
 
 /**
@@ -70,13 +72,13 @@ interface RichTextViewProps {
  * section 15). Nothing outside the allowed nodes can render, because only those nodes are registered. The effective
  * offset adds the enclosing `HeadingOffsetProvider` offset to the prop, clamped to 3.
  */
-export function RichTextView({ document, headingOffset = 0 }: RichTextViewProps) {
+export function RichTextView({ document, headingOffset = 0, profile = 'standard' }: RichTextViewProps) {
   const contextOffset = useContext(HeadingOffsetContext)
   const [initialConfig] = useState(() => {
     const effectiveOffset = Math.min(MAX_OFFSET, Math.max(0, headingOffset + contextOffset))
     return {
       namespace: 'rich-text-view',
-      nodes: effectiveOffset === 0 ? [...RICH_TEXT_NODES] : offsetNodes(effectiveOffset),
+      nodes: effectiveOffset === 0 ? [...richTextNodesFor(profile)] : offsetNodes(effectiveOffset, profile),
       theme: effectiveOffset === 0 ? RICH_TEXT_THEME : offsetTheme(effectiveOffset),
       editable: false,
       editorState: JSON.stringify(document),

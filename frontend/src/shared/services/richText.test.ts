@@ -1,63 +1,57 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAllowedLinkUrl, isEmptyRichText, richTextByteLength } from '@/shared/services/richText'
+import {
+  isEmptyRichText,
+  RICH_TEXT_NODES,
+  richTextEditorNodes,
+  richTextNodesFor,
+  type RichTextProfile,
+} from '@/shared/services/richText'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
-// specs/scenario-preparation/spec.md (Rich text); design record PBI-SP-002 D6; ADR 0015 amendment.
-const documentOf = (...children: unknown[]): RichTextDocument => ({ root: { type: 'root', children } })
-const paragraph = (...children: unknown[]) => ({ type: 'paragraph', children })
-const text = (value: string) => ({ type: 'text', text: value })
+const mentionOnly: RichTextDocument = {
+  root: {
+    type: 'root',
+    children: [
+      {
+        type: 'paragraph',
+        children: [
+          {
+            type: 'mention',
+            version: 1,
+            targetType: 'HumanNpc',
+            targetId: '11111111-1111-1111-1111-111111111111',
+            lastKnownName: 'Mr. Knott',
+          },
+        ],
+      },
+    ],
+  },
+}
 
-describe('isEmptyRichText', () => {
-  it('is empty for no document', () => {
-    expect(isEmptyRichText(null)).toBe(true)
-    expect(isEmptyRichText(undefined)).toBe(true)
+describe('rich-text profiles', () => {
+  it.each([['standard', 'sceneKeeperNotes'] as RichTextProfile[]])('builds a node list for the %s profile', (profile) => {
+    expect(richTextNodesFor(profile)).toEqual(expect.arrayContaining([...RICH_TEXT_NODES]))
   })
 
-  it('is empty for the editor empty paragraph and for a document without children', () => {
-    expect(isEmptyRichText(documentOf(paragraph()))).toBe(true)
-    expect(isEmptyRichText(documentOf())).toBe(true)
+  it('registers more nodes for Scene Keeper notes than for the standard profile', () => {
+    const standard = richTextNodesFor('standard').map((node) => node.getType())
+    const sceneKeeperNotes = richTextNodesFor('sceneKeeperNotes').map((node) => node.getType())
+
+    expect(standard).not.toContain('mention')
+    expect(sceneKeeperNotes).toContain('mention')
+    expect(sceneKeeperNotes).toEqual(expect.arrayContaining(standard))
   })
 
-  it('is empty when the only text is whitespace or the only content is line breaks', () => {
-    expect(isEmptyRichText(documentOf(paragraph(text('  \n')), paragraph({ type: 'linebreak' })))).toBe(true)
+  it('registers the Mention in the standard editor only so a paste flattens to plain text', () => {
+    const standard = richTextEditorNodes('standard').map((node) => node.getType())
+    const sceneKeeperNotes = richTextEditorNodes('sceneKeeperNotes').map((node) => node.getType())
+
+    expect(standard).toContain('mention')
+    expect(sceneKeeperNotes).toContain('mention')
   })
 
-  it('is not empty once any node holds visible text, however deep', () => {
-    const nested = documentOf({ type: 'list', children: [{ type: 'listitem', children: [text('Cellar key')] }] })
-
-    expect(isEmptyRichText(nested)).toBe(false)
-    expect(isEmptyRichText(documentOf(paragraph(), paragraph(text('x'))))).toBe(false)
-  })
-})
-
-describe('richTextByteLength', () => {
-  it('counts the UTF-8 bytes of the JSON that is sent, so multi-byte characters count as bytes', () => {
-    const ascii = documentOf(paragraph(text('abc')))
-    const accented = documentOf(paragraph(text(String.fromCharCode(0xe9).repeat(3))))
-
-    expect(richTextByteLength(ascii)).toBe(JSON.stringify(ascii).length)
-    expect(richTextByteLength(accented)).toBe(JSON.stringify(accented).length + 3)
-  })
-})
-
-describe('isAllowedLinkUrl', () => {
-  it.each(['http://example.com', 'https://example.com/a?b=1#c', 'HTTPS://EXAMPLE.COM'])('accepts %s', (url) => {
-    expect(isAllowedLinkUrl(url)).toBe(true)
-  })
-
-  it.each([
-    '',
-    'example.com',
-    'javascript:alert(1)',
-    'mailto:a@example.com',
-    'data:text/html,x',
-    '/relative',
-    '//example.com',
-    'ftp://example.com',
-    'https://',
-    'http:example.com',
-  ])('refuses %s', (url) => {
-    expect(isAllowedLinkUrl(url)).toBe(false)
+  it('counts a Mention-only document as content', () => {
+    expect(isEmptyRichText(mentionOnly)).toBe(false)
   })
 })

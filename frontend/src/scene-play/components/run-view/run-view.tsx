@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useCampaign } from '@/campaign-play/hooks/useCampaign'
 import { RollRequestForm } from '@/roll-requests/components/roll-request-form/roll-request-form'
 import { WaitingRolls } from '@/roll-requests/components/waiting-rolls/waiting-rolls'
-import { KeeperNotesSection, type KeeperNotesSectionHandle } from '@/scenario-preparation/components/keeper-notes-section/keeper-notes-section'
+import { KeeperNotesSection, type KeeperNotesSectionHandle, type SceneMentionMaterial } from '@/scenario-preparation/components/keeper-notes-section/keeper-notes-section'
 import { useScene } from '@/scenario-preparation/hooks/useScenes'
 import type { ClosingRollCounts } from '@/roll-requests/services/waitingRollCount'
 import { ActiveSceneWall } from '@/scene-play/components/active-scene-wall/active-scene-wall'
@@ -97,6 +97,14 @@ function KeeperNotesRegion({ campaignId, scene }: { campaignId: string; scene: K
       scene={scene}
       keeperNotes={material.data.keeperNotes}
       notesVersion={material.data.notesVersion}
+      mentionMaterial={{
+        status: material.data.status,
+        investigatorsPresent: material.data.investigatorsPresent,
+        nonPlayerEntityLinks: material.data.nonPlayerEntityLinks,
+        itemLinks: material.data.itemLinks,
+        handouts: material.data.handouts,
+        keeperNotesMentions: material.data.keeperNotesMentions,
+      }}
     />
   )
 }
@@ -111,11 +119,13 @@ function KeeperNotesEditor({
   scene,
   keeperNotes,
   notesVersion,
+  mentionMaterial,
 }: {
   campaignId: string
   scene: KeeperActiveScene
   keeperNotes: RichTextDocument | null
   notesVersion: number
+  mentionMaterial: SceneMentionMaterial
 }) {
   const flush = useKeeperNotesFlush()
   const sectionRef = useRef<KeeperNotesSectionHandle | null>(null)
@@ -139,6 +149,7 @@ function KeeperNotesEditor({
         sceneId={scene.sceneId}
         keeperNotes={keeperNotes}
         notesVersion={notesVersion}
+        mentionMaterial={mentionMaterial}
         collapsible
         sectionRef={sectionRef}
         onLeave={(saved) =>

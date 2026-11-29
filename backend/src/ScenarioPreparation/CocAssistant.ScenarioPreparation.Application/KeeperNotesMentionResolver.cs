@@ -1,0 +1,75 @@
+namespace CocAssistant.ScenarioPreparation.Application;
+
+/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution).</summary>
+public sealed record ResolvedKeeperNotesMention(MentionTargetType TargetType, Guid TargetId, MentionOwnerType? OwnerType, Guid? OwnerId, string? Name);
+
+/// <summary>
+/// Resolves the distinct Mention targets in Keeper notes to their current names for the Scene read
+/// (specs/mentions/spec.md, Resolution). Every lookup is scoped to the Scene's Campaign: missing targets, targets of
+/// another Campaign, unapproved Investigators, and Handouts under the wrong owner all resolve to a null name. A save is
+/// never refused because a target no longer exists, and resolution never changes the stored notes.
+/// </summary>
+public class KeeperNotesMentionResolver
+{
+    private readonly IInvestigatorNames _investigators;
+    private readonly INonPlayerEntityDirectory _entities;
+    private readonly IItemDirectory _items;
+    private readonly IHandoutDirectory _handouts;
+
+    public KeeperNotesMentionResolver(
+        IInvestigatorNames investigators,
+        INonPlayerEntityDirectory entities,
+        IItemDirectory items,
+        IHandoutDirectory handouts)
+    {
+        _investigators = investigators;
+        _entities = entities;
+        _items = items;
+        _handouts = handouts;
+    }
+
+    public async Task<IReadOnlyList<ResolvedKeeperNotesMention>> ResolveAsync(Guid campaignId, string? keeperNotes, CancellationToken cancellationToken)
+    {
+        var targets = KeeperNotesMentions.Extract(keeperNotes);
+        if (targets.Count == 0)
+        {
+            return [];
+        }
+
+        var investigators = targets.Any(IsInvestigator) ? await _investigators.ApprovedNamesAsync(campaignId, cancellationToken) : new Dictionary<Guid, string>();
+        var entities = TargetsEntity(targets) ? await _entities.ListForCampaignAsync(campaignId, cancellationToken) : [];
+        var items = targets.Any(IsItem) ? await _items.ListForCampaignAsync(campaignId, cancellationToken) : [];
+        var handouts = targets.Any(IsHandout) ? await _handouts.ListByIdsAsync(campaignId, HandoutIds(targets), cancellationToken) : [];
+        return targets.Select(target => Resolve(target, investigators, entities, items, handouts)).ToList();
+    }
+
+    private static bool IsInvestigator(MentionTarget target) => target.TargetType == MentionTargetType.Investigator;
+
+    private static bool TargetsEntity(IReadOnlyList<MentionTarget> targets) =>
+        targets.Any(target => target.TargetType is MentionTargetType.HumanNpc or MentionTargetType.MythosCreature);
+
+    private static bool IsItem(MentionTarget target) => target.TargetType == MentionTargetType.Item;
+
+    private static bool IsHandout(MentionTarget target) => target.TargetType == MentionTargetType.Handout;
+
+    private static IReadOnlyCollection<Guid> HandoutIds(IReadOnlyList<MentionTarget> targets) =>
+        targets.Where(IsHandout).Select(target => target.TargetId).Distinct().ToList();
+
+    private static ResolvedKeeperNotesMention Resolve(
+        MentionTarget target,
+        IReadOnlyDictionary<Guid, string> investigators,
+        IReadOnlyList<NonPlayerEntitySummary> entities,
+        IReadOnlyList<ItemSummary> items,
+        IReadOnlyList<HandoutIdentity> handouts) =>
+        new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, target.TargetType switch
+        {
+            MentionTargetType.Investigator => investigators.TryGetValue(target.TargetId, out var investigator) ? investigator : null,
+            MentionTargetType.HumanNpc => EntityName(entities, NonPlayerEntityType.HumanNpc, target.TargetId),
+            MentionTargetType.MythosCreature => EntityName(entities, NonPlayerEntityType.MythosCreature, target.TargetId),
+            MentionTargetType.Item => items.FirstOrDefault(item => item.Id == target.TargetId)?.Name,
+            _ => handouts.FirstOrDefault(handout => handout.Id == target.TargetId && handout.OwnerType == target.OwnerType && handout.OwnerId == target.OwnerId)?.Title,
+        });
+
+    private static string? EntityName(IReadOnlyList<NonPlayerEntitySummary> entities, NonPlayerEntityType type, Guid id) =>
+        entities.FirstOrDefault(entity => entity.Type == type && entity.Id == id)?.Name;
+}

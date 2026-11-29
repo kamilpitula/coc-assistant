@@ -493,7 +493,7 @@ public class Scene
     }
 
     private static bool KeeperNotesAreValid(string? keeperNotes) =>
-        keeperNotes is null || RichTextDocument.Validate(keeperNotes) == RichTextOutcome.Accepted;
+        keeperNotes is null || RichTextDocument.Validate(keeperNotes, RichTextProfile.SceneKeeperNotes) == RichTextOutcome.Accepted;
 
     private static SceneFieldsOutcome Validate(string title, string? location, string? keeperNotes, out string trimmedTitle, out string trimmedLocation)
     {

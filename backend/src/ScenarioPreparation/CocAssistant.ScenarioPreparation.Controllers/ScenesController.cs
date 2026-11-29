@@ -172,5 +172,10 @@ public class ScenesController : ScenarioPreparationControllerBase
             view.FinishedAt,
             view.NonPlayerEntityLinks.Select(NonPlayerEntityLinksController.ToResponse).ToList(),
             view.ItemLinks.Select(ItemLinksController.ToResponse).ToList(),
-            view.Handouts.Select(HandoutsController.ToSummaryResponse).ToList());
+            view.Handouts.Select(HandoutsController.ToSummaryResponse).ToList(),
+            view.InvestigatorsPresent,
+            view.KeeperNotesMentions.Select(ToMentionResponse).ToList());
+
+    private static KeeperNotesMentionResponse ToMentionResponse(ResolvedKeeperNotesMention mention) =>
+        new(mention.TargetType.ToString(), mention.TargetId, mention.OwnerType?.ToString(), mention.OwnerId, mention.Name);
 }

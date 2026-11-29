@@ -310,7 +310,7 @@ Non-Player Entities                               (h2)  [Link a Non-Player Entit
 ## 15. Keeper notes editor and view
 
 - **Editor (`rich-text-editor`, shared):** a bordered box styled like `Textarea`, at least 12rem tall and growing with its content, with the toolbar above the editable area. The editable area has `role=textbox`, `aria-multiline="true"`, `aria-labelledby` the visible label, `aria-describedby` the hint and any error, and `aria-invalid` when invalid. Ctrl+Z and Ctrl+Y undo and redo. Tab and Shift+Tab leave the editor. Pasted content keeps only the allowed formatting (spec Constraints); headings become Heading or Subheading, and anything else becomes plain text.
-- **Toolbar (`rich-text-toolbar`):** `role=toolbar` named "Formatting", one tab stop; Arrow Left and Right move between buttons, Home and End go to the first and last. Ghost icon buttons of 40 by 40 CSS px with `sr-only` names, in this order: Bold, Italic, Underline, Strikethrough | Heading, Subheading, Quote, Bulleted list, Numbered list | Link. Each is a toggle whose `aria-pressed` follows the selection; pressing an active block button turns the block back into a paragraph. Ctrl+B, Ctrl+I, and Ctrl+U also work. The toolbar wraps at 320px.
+- **Toolbar (`rich-text-toolbar`):** `role=toolbar` named "Formatting", one tab stop; Arrow Left and Right move between buttons, Home and End go to the first and last. Ghost icon buttons of 40 by 40 CSS px with `sr-only` names, in this order: Bold, Italic, Underline, Strikethrough | Heading, Subheading, Quote, Bulleted list, Numbered list | Link. Each is a toggle whose `aria-pressed` follows the selection; pressing an active block button turns the block back into a paragraph. Ctrl+B, Ctrl+I, and Ctrl+U also work. The toolbar wraps at 320px. Amended by PBI-MEN-001: in Scene Keeper notes only, a fourth group holds the plain (non-toggle) button Mention ([mentions ux](../mentions/ux.md) section 4.1).
 - **Link dialog (`rich-text-link-dialog`, `Dialog`):** title "Add link" or "Edit link", an `Input` labelled "Web address", and the buttons "Save link", "Remove link" (only when editing a link), and "Cancel". An address that does not start with `http://` or `https://` shows "Enter a web address that starts with http:// or https://." under the field. Focus moves to the field when the dialog opens and back to the editor when it closes.
 - **View (`rich-text-view`, shared):** read-only, with the same formatting. Heading and Subheading are `h3` and `h4`, below the `h2` "Keeper notes". Links are underlined and open in a new tab with `rel="noopener noreferrer"`.
 
@@ -389,7 +389,7 @@ Stories cover:
 - **SP-A11Y-10** Each page has exactly one `h1`. The Scenes section is a `section` labelled by its `h2` "Scenes", and the list is an `ol`. Headings in Keeper notes are only `h3` and `h4`, below the `h2` "Keeper notes" (1.3.1, 2.4.6).
 - **SP-A11Y-11** Status is text in the badge with an `aria-hidden` icon; times are `time` elements with `dateTime` (1.3.1, 1.4.1).
 - **SP-A11Y-12** The editable area is a `textbox` with `aria-multiline="true"`, named by its visible label, described by its hint and any error, with `aria-invalid="true"` when invalid; errors are text next to the field (1.3.1, 3.3.1, 3.3.2, 4.1.2).
-- **SP-A11Y-13** The toolbar is a `toolbar` named "Formatting" with one tab stop and Arrow, Home, and End navigation; every button has an accessible name, `aria-pressed`, a visible focus ring, and is at least 24 by 24 CSS pixels (40 by 40 used); Ctrl+B, Ctrl+I, and Ctrl+U work (2.1.1, 2.4.7, 2.5.8, 4.1.2).
+- **SP-A11Y-13** ~~The toolbar is a `toolbar` named "Formatting" with one tab stop and Arrow, Home, and End navigation; every button has an accessible name, `aria-pressed`, a visible focus ring, and is at least 24 by 24 CSS pixels (40 by 40 used); Ctrl+B, Ctrl+I, and Ctrl+U work (2.1.1, 2.4.7, 2.5.8, 4.1.2).~~ Replaced by (PBI-MEN-001): The toolbar is a `toolbar` named "Formatting" with one tab stop and Arrow, Home, and End navigation; every button has an accessible name, a visible focus ring, and is at least 24 by 24 CSS pixels (40 by 40 used); every toggle button has `aria-pressed`, and Mention ([mentions ux](../mentions/ux.md) section 4.1) is a plain button; Ctrl+B, Ctrl+I, and Ctrl+U work (2.1.1, 2.4.7, 2.5.8, 4.1.2).
 - **SP-A11Y-14** Tab and Shift+Tab always move focus out of the editor (2.1.2).
 - **SP-A11Y-15** Focus moves into the link dialog's field when it opens and back to the editor when it closes; to Title on "Edit" and to "Edit" after Save or Cancel; back to "Remove Scene" when the remove dialog is cancelled; it is never lost to `body` (2.4.3).
 - **SP-A11Y-16** "Scene created.", "Scene saved.", and "Scene removed." are announced through `role=status` without moving focus; failures and refusals use `role=alert`; moves use the section's polite live region and nothing is announced on first load (4.1.3).
@@ -1792,7 +1792,7 @@ Only you can read these. Changes save as you type.
 All changes saved                                       [Done]
 ```
 
-- **Enter:** "Edit" swaps the view for the shared `rich-text-editor` (section 15) holding the latest loaded notes, with the hint "Only you can read these. Changes save as you type." The editable area is named by the `h2` and described by the hint. Focus moves into the editor with the caret at the end. The section remembers the `notesVersion` it opened with.
+- **Enter:** "Edit" swaps the view for the shared `rich-text-editor` (section 15) holding the latest loaded notes, with the hint "Only you can read these. Changes save as you type." (Amended by PBI-MEN-001: "Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material.", [mentions ux](../mentions/ux.md) section 8.) The editable area is named by the `h2` and described by the hint. Focus moves into the editor with the caret at the end. The section remembers the `notesVersion` it opened with.
 - **Autosave:** a save starts 1 second after the last change. A change counts once the editor reports a content change after it mounts (as section 13), not by comparing JSON text. At most one save is in flight; changes made during it are saved when it returns. Each save sends the current editor content with the `notesVersion` of the last confirmed save (or the one it opened with).
 - **Save status (`keeper-notes-save-status`)**, a line to the left of "Done":
 
@@ -1844,7 +1844,7 @@ All changes saved                                       [Done]
 | Key | Copy |
 |---|---|
 | Edit button | Edit (accessible name: Edit Keeper notes) |
-| Hint | Only you can read these. Changes save as you type. |
+| Hint | ~~Only you can read these. Changes save as you type.~~ Replaced by (PBI-MEN-001): Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material. |
 | Done | Done |
 | Status | Saving... / All changes saved / Couldn't save. Retrying... / You're offline. Your changes will save when you're back online. / Not saved yet. |
 | Failure | Couldn't save your changes. / Try again |

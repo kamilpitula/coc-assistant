@@ -42,6 +42,8 @@ const scene: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [{ id: 'l1', item: { id: 'k1', name: "Walter Corbitt's diary", holder: null, handouts: [] } }],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 const linking = (overrides: Record<string, unknown> = {}) => ({ mutate: linkMutate, isPending: false, isError: false, error: null, ...overrides })

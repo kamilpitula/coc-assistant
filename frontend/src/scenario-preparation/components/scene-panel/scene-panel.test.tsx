@@ -54,6 +54,8 @@ const material = {
   nonPlayerEntityLinks: [npcLink],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const query = (data: unknown) => ({ data, isError: false, isFetchedAfterMount: true, refetch: vi.fn() })
 const close = vi.fn()

@@ -41,7 +41,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 })
 
 const knott: SceneSummary = { id: 'a1', title: 'Meeting Knott', status: 'Prepared', startedAt: null, finishedAt: null }
-const detail: Scene = { ...knott, location: '', keeperNotes: null, notesVersion: 0, nonPlayerEntityLinks: [], itemLinks: [], handouts: [] }
+const detail: Scene = { ...knott, location: '', keeperNotes: null, notesVersion: 0, nonPlayerEntityLinks: [], itemLinks: [], handouts: [], investigatorsPresent: [], keeperNotesMentions: [] }
 const input = { title: 'Meeting Knott', location: '', keeperNotes: null }
 
 function setup() {

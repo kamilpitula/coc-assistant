@@ -43,6 +43,8 @@ const prepared: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const activeOther: KeeperActiveScene = {
   kind: 'keeper',

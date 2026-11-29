@@ -40,6 +40,8 @@ const scene: Scene = {
   ],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const entities = [
   { id: 'm1', type: 'MythosCreature' as const, name: 'Ghoul' },

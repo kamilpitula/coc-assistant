@@ -27,9 +27,19 @@ export interface NonPlayerEntityLink {
   playerFacingDescription: RichTextDocument | null
 }
 
+/** A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution). */
+export interface KeeperNotesMention {
+  targetType: 'Investigator' | 'HumanNpc' | 'MythosCreature' | 'Item' | 'Handout'
+  targetId: string
+  ownerType: 'Scene' | 'Item' | null
+  ownerId: string | null
+  name: string | null
+}
+
 /**
  * A Scene with its location ("" when empty), rich-text Keeper notes (null when none) and their own version (ADR 0037),
- * its Non-Player Entity links and Item links in the order linked, and its Handouts in stored order (without their text).
+ * its Non-Player Entity links and Item links in the order linked, its Handouts in stored order (without their text),
+ * the ids of the Investigators present, and the Mention targets resolved from the Keeper notes.
  */
 export interface Scene extends SceneSummary {
   location: string
@@ -39,6 +49,8 @@ export interface Scene extends SceneSummary {
   nonPlayerEntityLinks: NonPlayerEntityLink[]
   itemLinks: ItemLink[]
   handouts: HandoutSummary[]
+  investigatorsPresent: string[]
+  keeperNotesMentions: KeeperNotesMention[]
 }
 
 /** What the Keeper enters for a link (specs/scenario-preparation/ux.md section 33); the entity is chosen once, when linking. */

@@ -1830,6 +1830,382 @@
       "name": "document is a string",
       "expected": "refused",
       "document": "text"
+    },
+    {
+      "name": "mention in Scene Keeper notes",
+      "profile": "sceneKeeperNotes",
+      "expected": "accepted",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "text",
+                  "version": 1,
+                  "text": "Meet "
+                },
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Mr. Knott"
+                },
+                {
+                  "type": "text",
+                  "version": 1,
+                  "text": " soon."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention refused in the standard profile",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Mr. Knott"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "handout mention in Scene Keeper notes",
+      "profile": "sceneKeeperNotes",
+      "expected": "accepted",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Handout",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "The front door",
+                  "ownerType": "Scene",
+                  "ownerId": "22222222-2222-2222-2222-222222222222"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention in a heading, quote, and list item",
+      "profile": "sceneKeeperNotes",
+      "expected": "accepted",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "heading",
+              "version": 1,
+              "tag": "h3",
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Item",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "The diary"
+                }
+              ]
+            },
+            {
+              "type": "quote",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Investigator",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Harvey Walters"
+                }
+              ]
+            },
+            {
+              "type": "list",
+              "version": 1,
+              "listType": "bullet",
+              "children": [
+                {
+                  "type": "listitem",
+                  "version": 1,
+                  "value": 1,
+                  "children": [
+                    {
+                      "type": "mention",
+                      "version": 1,
+                      "targetType": "MythosCreature",
+                      "targetId": "11111111-1111-1111-1111-111111111111",
+                      "lastKnownName": "Ghoul"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention with an unknown target type",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Campaign",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Mr. Knott"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention with a target id that is not a guid",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "not-a-guid",
+                  "lastKnownName": "Mr. Knott"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention with an empty name",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": ""
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention with a 201-character name",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "handout mention without its owner",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Handout",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "The front door"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "item mention with owner fields",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "Item",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "The diary",
+                  "ownerType": "Item",
+                  "ownerId": "22222222-2222-2222-2222-222222222222"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention inside a link",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "link",
+                  "version": 1,
+                  "url": "https://example.com",
+                  "target": "_blank",
+                  "rel": "noopener noreferrer",
+                  "children": [
+                    {
+                      "type": "mention",
+                      "version": 1,
+                      "targetType": "HumanNpc",
+                      "targetId": "11111111-1111-1111-1111-111111111111",
+                      "lastKnownName": "Mr. Knott"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mention with children",
+      "profile": "sceneKeeperNotes",
+      "expected": "refused",
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Mr. Knott",
+                  "children": [
+                    {
+                      "type": "text",
+                      "version": 1,
+                      "text": "x"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
     }
   ],
   "textPresence": [
@@ -2146,6 +2522,31 @@
                       "mode": "normal"
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a mention only",
+      "hasVisibleText": true,
+      "document": {
+        "root": {
+          "type": "root",
+          "version": 1,
+          "children": [
+            {
+              "type": "paragraph",
+              "version": 1,
+              "children": [
+                {
+                  "type": "mention",
+                  "version": 1,
+                  "targetType": "HumanNpc",
+                  "targetId": "11111111-1111-1111-1111-111111111111",
+                  "lastKnownName": "Mr. Knott"
                 }
               ]
             }

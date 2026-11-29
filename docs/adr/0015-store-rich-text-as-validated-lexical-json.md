@@ -29,3 +29,18 @@ The first rich-text field, Scene Keeper notes, settles what this decision left o
 - **One definition:** the frontend (`frontend/src/shared/`) and the backend (`CocAssistant.ScenarioPreparation.Domain`) each define the list in code, and `specs/scenario-preparation/rich-text-fixtures.json` is the shared definition both test suites must satisfy. The frontend also checks that its editor serializes every allowed node exactly as the fixture does.
 - **Version:** every `lexical` and `@lexical/*` package is pinned to one exact version. An upgrade must pass the parity fixture; if it changes the serialization of stored documents, it needs a migration.
 - **Given up:** a literal single file shared by both stacks, and leniency toward non-editor clients that send other formatting.
+
+## Amendment 2 (2026-11-29, PBI-MEN-001)
+Mentions ([mentions spec](../../specs/mentions/spec.md)) are allowed in Scene Keeper notes only ([design record](../mentions/issues/01-mention-this-scenes-material.design.md)).
+
+- **Profiles:** validation takes a rich-text profile. Standard is the default and is used by every field except Scene Keeper notes, which uses SceneKeeperNotes. Both stacks build each profile's rules from one definition. A new field gets Standard unless it opts in, so a forgotten field refuses Mentions.
+- **Mention node:** type `mention`, a leaf allowed in SceneKeeperNotes wherever `text` is allowed except inside `link`.
+  - Validated properties:
+    - `targetType` is one of Investigator, HumanNpc, MythosCreature, Item, Handout;
+    - `targetId` is a GUID string;
+    - `lastKnownName` is a string of 1-200 characters (UTF-16 code units);
+    - a Handout has `ownerType` (Scene or Item) and an `ownerId` GUID, and no other type has either.
+  - Target existence is never checked.
+- **Content:** a Mention counts as visible content for empty-document checks.
+- **Fixtures:** each case in `specs/scenario-preparation/rich-text-fixtures.json` names its profile (Standard when absent).
+- **Given up:** a single static node table; the parent child-sets now depend on the profile.

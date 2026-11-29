@@ -1,0 +1,321 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+import { newAccount, signIn } from '../fixtures/auth'
+import { createCampaignViaUi } from '../fixtures/campaigns'
+import { API_ORIGIN, joinAsNewPlayer, openAndCaptureBearer } from '../fixtures/investigators'
+import { itemLinksApiUrl, itemsApiUrl } from '../fixtures/items'
+import { humanNpcsApiUrl } from '../fixtures/non-player-entities'
+import { linksApiUrl } from '../fixtures/scene-links'
+import { handoutsApiUrl, textDocument } from '../fixtures/scene-handouts'
+import { scenariosApiUrl } from '../fixtures/scenarios'
+import { keeperNotesSection, keeperNotesSectionEditor, scenesApiUrl } from '../fixtures/scenes'
+import { createApprovedInvestigatorViaApi, startSceneViaApi } from '../fixtures/scene-play'
+
+/**
+ * Traces to specs/mentions/spec.md Scenarios and to specs/mentions/ux.md (PBI-MEN-001):
+ * - "The Keeper mentions a linked Non-Player Entity" (MEN-UX-1, 3, 4, 6)
+ * - the Mention toolbar button (MEN-UX-5)
+ * - "A Mention shows the target's current name" (MEN-UX-6)
+ * - "A Mention of a deleted target shows as removed" (MEN-UX-7)
+ * - "A save with a Mention of a deleted target is accepted" (MEN-UX-8)
+ * - "Mentions are refused outside Scene Keeper notes"
+ * - "Mentions never resolve across Campaigns"
+ * - the Run surface (specs/scene-play/ux.md section 25)
+ * Exceptions: none.
+ */
+
+interface MentionTable {
+  campaignId: string
+  scenarioId: string
+  sceneId: string
+  scenePath: string
+  bearer: string
+  npcId: string
+  itemId: string
+  itemDescription: unknown
+  handoutId: string
+}
+
+function mentionOf(targetType: string, targetId: string, lastKnownName: string, owner?: { ownerType: string; ownerId: string }): unknown {
+  return {
+    type: 'mention',
+    version: 1,
+    targetType,
+    targetId,
+    lastKnownName,
+    ownerType: owner?.ownerType ?? null,
+    ownerId: owner?.ownerId ?? null,
+  }
+}
+
+function paragraphWith(...children: unknown[]): unknown {
+  return {
+    root: {
+      type: 'root',
+      version: 1,
+      children: [{ type: 'paragraph', version: 1, children }],
+    },
+  }
+}
+
+async function postJson(request: APIRequestContext, url: string, bearer: string, data: unknown, status = 201): Promise<string> {
+  const response = await request.post(url, { headers: { Authorization: bearer }, data })
+  expect(response.status(), `POST ${url}`).toBe(status)
+  return ((await response.json()) as { id: string }).id
+}
+
+async function prepareMentionTable(page: Page, label: string): Promise<MentionTable> {
+  const keeper = newAccount('Keeper')
+  await signIn(page, keeper)
+  const campaignId = await createCampaignViaUi(page, `${label} ${keeper.oid.slice(0, 6)}`)
+  const bearer = await openAndCaptureBearer(page, `/campaigns/${campaignId}`)
+  const request = page.request
+  const scenarioId = await postJson(request, scenariosApiUrl(API_ORIGIN, campaignId), bearer, { title: 'The Haunting' })
+  const sceneId = await postJson(request, scenesApiUrl(API_ORIGIN, campaignId, scenarioId), bearer, { title: 'The Corbitt House' })
+  const npcId = await postJson(request, humanNpcsApiUrl(API_ORIGIN, campaignId), bearer, { name: 'Mr. Knott', age: 62 })
+  await postJson(request, linksApiUrl(API_ORIGIN, campaignId, scenarioId, sceneId), bearer, {
+    nonPlayerEntity: { type: 'HumanNpc', id: npcId },
+    playerFacingName: 'The landlord',
+    playerFacingDescription: null,
+  })
+  const itemDescription = textDocument('A leather diary')
+  const itemId = await postJson(request, itemsApiUrl(API_ORIGIN, campaignId), bearer, {
+    name: "Walter Corbitt's diary",
+    playerFacingDescription: itemDescription,
+    keeperNotes: null,
+  })
+  await postJson(request, itemLinksApiUrl(API_ORIGIN, campaignId, scenarioId, sceneId), bearer, { itemId })
+  const handoutId = await postJson(request, handoutsApiUrl(API_ORIGIN, campaignId, scenarioId, sceneId), bearer, {
+    kind: 'ReadAloud',
+    visibility: 'PlayerFacing',
+    title: 'The front door',
+    content: textDocument('The door creaks open'),
+  })
+  return {
+    campaignId,
+    scenarioId,
+    sceneId,
+    scenePath: `/campaigns/${campaignId}/scenarios/${scenarioId}/scenes/${sceneId}`,
+    bearer,
+    npcId,
+    itemId,
+    itemDescription,
+    handoutId,
+  }
+}
+
+async function saveNotesViaApi(
+  request: APIRequestContext,
+  campaignId: string,
+  scenarioId: string,
+  sceneId: string,
+  bearer: string,
+  notes: unknown,
+  notesVersion: number,
+): Promise<void> {
+  const response = await request.put(scenesApiUrl(API_ORIGIN, campaignId, scenarioId, `/${sceneId}/keeper-notes`), {
+    headers: { Authorization: bearer },
+    data: { keeperNotes: notes, notesVersion },
+  })
+  expect(response.status(), 'PUT keeper notes').toBe(200)
+}
+
+async function openNotesEditor(page: Page, scenePath: string): Promise<void> {
+  await page.goto(scenePath)
+  await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
+  await expect(keeperNotesSectionEditor(page)).toBeFocused()
+}
+
+test.describe('Mentions in Scene Keeper notes', () => {
+  test('The Keeper mentions a linked Non-Player Entity', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Mention')
+
+    await test.step('MEN-UX-1, MEN-UX-3, MEN-UX-4: "@kno" offers "Mr. Knott", and Enter inserts a chip', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('@kno')
+      await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeVisible()
+      await expect(page.getByRole('option', { name: 'Mr. Knott, Human NPC' })).toBeVisible()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeHidden()
+    })
+
+    await test.step('MEN-UX-5: the toolbar Mention button opens the menu', async () => {
+      await page.keyboard.type(' meets ')
+      await page.getByRole('button', { name: 'Mention' }).click()
+      await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    })
+
+    await test.step('MEN-UX-6: after "All changes saved" and a reload, the chip shows the target name', async () => {
+      await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
+      await page.reload()
+      await expect(page.getByText('Mr. Knott', { exact: true })).toBeVisible()
+    })
+  })
+
+  test('A Mention shows the target current name', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Rename')
+    await saveNotesViaApi(
+      page.request,
+      table.campaignId,
+      table.scenarioId,
+      table.sceneId,
+      table.bearer,
+      paragraphWith({ type: 'text', version: 1, text: 'Read ' }, mentionOf('Item', table.itemId, "Walter Corbitt's diary")),
+      0,
+    )
+
+    await test.step('MEN-UX-6: renaming the Item renames its chip', async () => {
+      const renamed = await page.request.put(`${API_ORIGIN}/api/campaigns/${table.campaignId}/items/${table.itemId}`, {
+        headers: { Authorization: table.bearer },
+        data: { name: "Walter Corbitt's journal", playerFacingDescription: table.itemDescription, keeperNotes: null },
+      })
+      expect(renamed.status(), 'PUT item').toBe(200)
+
+      await page.goto(table.scenePath)
+      await expect(keeperNotesSection(page).getByText("Walter Corbitt's journal", { exact: true })).toBeVisible()
+      await expect(keeperNotesSection(page).getByText("Walter Corbitt's diary", { exact: true })).toHaveCount(0)
+    })
+  })
+
+  test('A Mention of a deleted target shows as removed', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Removed')
+    await saveNotesViaApi(page.request, table.campaignId, table.scenarioId, table.sceneId, table.bearer, paragraphWith(mentionOf('HumanNpc', table.npcId, 'Mr. Knott')), 0)
+
+    await test.step('MEN-UX-7: deleting "Mr. Knott" leaves a chip that is not a link', async () => {
+      const deleted = await page.request.delete(`${API_ORIGIN}/api/campaigns/${table.campaignId}/human-npcs/${table.npcId}`, {
+        headers: { Authorization: table.bearer },
+      })
+      expect(deleted.status(), 'DELETE human npc').toBe(204)
+
+      await page.goto(table.scenePath)
+      await expect(page.getByText('Removed: Mr. Knott')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Removed: Mr. Knott' })).toHaveCount(0)
+    })
+  })
+
+  test('A save with a Mention of a deleted target is accepted', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Stale')
+    await saveNotesViaApi(
+      page.request,
+      table.campaignId,
+      table.scenarioId,
+      table.sceneId,
+      table.bearer,
+      paragraphWith(mentionOf('Item', table.itemId, "Walter Corbitt's diary")),
+      0,
+    )
+    const deleted = await page.request.delete(`${API_ORIGIN}/api/campaigns/${table.campaignId}/items/${table.itemId}`, {
+      headers: { Authorization: table.bearer },
+    })
+    expect(deleted.status(), 'DELETE item').toBe(204)
+
+    await test.step('MEN-UX-8: typing more saves without refusing the deleted target', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type(' Still there.')
+      await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
+    })
+  })
+
+  test('Mentions are refused outside Scene Keeper notes', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Refused')
+
+    await test.step('an Item Keeper notes save with a Mention is refused with 400 and the Item is unchanged', async () => {
+      const refused = await page.request.put(`${API_ORIGIN}/api/campaigns/${table.campaignId}/items/${table.itemId}`, {
+        headers: { Authorization: table.bearer },
+        data: {
+          name: "Walter Corbitt's diary",
+          playerFacingDescription: table.itemDescription,
+          keeperNotes: paragraphWith(mentionOf('HumanNpc', table.npcId, 'Mr. Knott')),
+        },
+      })
+      expect(refused.status(), 'PUT item keeper notes').toBe(400)
+
+      const read = await page.request.get(`${API_ORIGIN}/api/campaigns/${table.campaignId}/items/${table.itemId}`, {
+        headers: { Authorization: table.bearer },
+      })
+      expect(read.status(), 'GET item').toBe(200)
+      expect(((await read.json()) as { keeperNotes: unknown }).keeperNotes).toBeNull()
+    })
+  })
+
+  test('Mentions never resolve across Campaigns', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Isolation')
+
+    await test.step('a Mention of another Campaign Item resolves to null without leaking its name', async () => {
+      const created = await page.request.post(`${API_ORIGIN}/api/campaigns`, {
+        headers: { Authorization: table.bearer },
+        data: { name: 'Other Campaign' },
+      })
+      expect(created.status(), 'POST campaign').toBe(201)
+      const otherCampaignId = ((await created.json()) as { id: string }).id
+      const foreignId = await postJson(page.request, itemsApiUrl(API_ORIGIN, otherCampaignId), table.bearer, {
+        name: 'Foreign Idol',
+        playerFacingDescription: textDocument('An idol'),
+        keeperNotes: null,
+      })
+      await saveNotesViaApi(
+        page.request,
+        table.campaignId,
+        table.scenarioId,
+        table.sceneId,
+        table.bearer,
+        paragraphWith(mentionOf('Item', foreignId, 'Foreign Idol')),
+        0,
+      )
+      const renamed = await page.request.put(`${API_ORIGIN}/api/campaigns/${otherCampaignId}/items/${foreignId}`, {
+        headers: { Authorization: table.bearer },
+        data: { name: 'Renamed Foreign Idol', playerFacingDescription: textDocument('An idol'), keeperNotes: null },
+      })
+      expect(renamed.status(), 'PUT foreign item').toBe(200)
+
+      const read = await page.request.get(scenesApiUrl(API_ORIGIN, table.campaignId, table.scenarioId, `/${table.sceneId}`), {
+        headers: { Authorization: table.bearer },
+      })
+      expect(read.status(), 'GET scene').toBe(200)
+      const body = await read.text()
+      const scene = JSON.parse(body) as { keeperNotesMentions: Array<{ name: string | null }> }
+      expect(scene.keeperNotesMentions).toHaveLength(1)
+      expect(scene.keeperNotesMentions[0]?.name).toBeNull()
+      expect(body).not.toContain('Renamed Foreign Idol')
+
+      await page.goto(table.scenePath)
+      await expect(page.getByText('Removed: Foreign Idol')).toBeVisible()
+    })
+  })
+
+  test('Run shows Mention chips in Keeper notes', async ({ page, browser }) => {
+    const keeper = newAccount('Keeper')
+    await signIn(page, keeper)
+    const campaignId = await createCampaignViaUi(page, `RunMentions ${keeper.oid.slice(0, 6)}`)
+    const bearer = await openAndCaptureBearer(page, `/campaigns/${campaignId}`)
+    const request = page.request
+    const scenarioId = await postJson(request, scenariosApiUrl(API_ORIGIN, campaignId), bearer, { title: 'The Haunting' })
+    const sceneId = await postJson(request, scenesApiUrl(API_ORIGIN, campaignId, scenarioId), bearer, { title: 'The Corbitt House' })
+    const npcId = await postJson(request, humanNpcsApiUrl(API_ORIGIN, campaignId), bearer, { name: 'Mr. Knott', age: 62 })
+    await saveNotesViaApi(
+      request,
+      campaignId,
+      scenarioId,
+      sceneId,
+      bearer,
+      paragraphWith({ type: 'text', version: 1, text: 'Ask ' }, mentionOf('HumanNpc', npcId, 'Mr. Knott')),
+      0,
+    )
+
+    const invite = await request.post(`${API_ORIGIN}/api/campaigns/${campaignId}/invite`, { headers: { Authorization: bearer } })
+    const token = ((await invite.json()) as { token: string }).token
+    const player = await joinAsNewPlayer(browser, token, 'Harvey')
+    const playerBearer = await openAndCaptureBearer(player.page, `/campaigns/${campaignId}`)
+    const harveyId = await createApprovedInvestigatorViaApi(request, bearer, playerBearer, campaignId, 'Harvey Walters')
+    await startSceneViaApi(request, bearer, campaignId, sceneId, [harveyId])
+    await player.context.close()
+
+    await test.step('the Active Scene shows the Mention chip in reading', async () => {
+      await page.goto(`/campaigns/${campaignId}/active-scene`)
+      await expect(page.getByText('Mr. Knott')).toBeVisible()
+    })
+  })
+})

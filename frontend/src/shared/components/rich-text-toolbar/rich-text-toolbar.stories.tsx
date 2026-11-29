@@ -19,6 +19,10 @@ export const BoldInAHeading: Story = { args: { state: { ...EMPTY_TOOLBAR_STATE, 
 
 export const InALink: Story = { args: { state: { ...EMPTY_TOOLBAR_STATE, link: true, 'bulleted-list': true } } }
 
+export const WithMention: Story = { args: { showMention: true } }
+
+export const MentionInALink: Story = { args: { showMention: true, state: { ...EMPTY_TOOLBAR_STATE, link: true } } }
+
 /** At 320px the toolbar wraps. */
 export const Narrow: Story = {
   render: (args) => (

@@ -27,6 +27,8 @@ const scene: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [{ id: HANDOUT_ID, kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' }],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 const handout: Handout = {

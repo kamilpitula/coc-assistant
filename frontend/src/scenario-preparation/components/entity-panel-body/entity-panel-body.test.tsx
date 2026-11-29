@@ -58,6 +58,8 @@ const material = (links: NonPlayerEntityLink[]): Scene => ({
   nonPlayerEntityLinks: links,
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 })
 const materialQuery = (data: Scene | null | undefined, overrides: Record<string, unknown> = {}) => ({ data, isError: false, refetch, ...overrides })
 const profileQuery = (data: unknown, overrides: Record<string, unknown> = {}) => ({ data, isError: false, refetch, ...overrides })

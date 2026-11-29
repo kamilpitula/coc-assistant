@@ -48,6 +48,8 @@ const material: Scene = {
     { id: 'h1', kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' },
     { id: 'h2', kind: 'Text', visibility: 'KeeperFacing', title: "Corbitt's true nature" },
   ],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 const reveal = (overrides: Partial<KeeperReveal> = {}): KeeperReveal => ({

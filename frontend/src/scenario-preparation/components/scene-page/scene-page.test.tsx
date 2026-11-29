@@ -81,6 +81,8 @@ const prepared: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 const active: Scene = { ...prepared, status: 'Active', startedAt: '2026-10-12T19:40:00Z' }
 const finished: Scene = { ...active, status: 'Finished', finishedAt: '2026-10-12T21:05:00Z' }

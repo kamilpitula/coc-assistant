@@ -31,6 +31,8 @@ const prepared: Scene = {
   nonPlayerEntityLinks: [],
   itemLinks: [{ id: 'link-1', item: { id: 'diary', name: "Walter Corbitt's diary", holder: null, handouts: [] } }],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 interface StoryArgs {

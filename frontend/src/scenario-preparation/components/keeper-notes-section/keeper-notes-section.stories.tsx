@@ -303,3 +303,89 @@ export const SceneGone: Story = {
     }
   },
 }
+
+// Mentions in Scene Keeper notes (specs/mentions/ux.md sections 4, 5 and 10).
+function storyMembers() {
+  return [
+    {
+      memberId: 'm1',
+      displayName: 'Harvey Walters',
+      role: 'Player',
+      isYou: false,
+      investigator: { visibility: 'Visible', id: 'i1', name: 'Harvey Walters', status: 'Approved' },
+    },
+  ]
+}
+
+const knottMention = (lastKnownName: string): RichTextDocument => ({
+  root: {
+    type: 'root',
+    children: [
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'text', text: 'Meet ' },
+          { type: 'mention', version: 1, targetType: 'HumanNpc', targetId: 'n1', lastKnownName, ownerType: null, ownerId: null },
+          { type: 'text', text: ' soon.' },
+        ],
+      },
+    ],
+  },
+})
+
+const storyMentionMaterial = (name: string | null) => ({
+  status: 'Prepared' as const,
+  investigatorsPresent: [] as string[],
+  nonPlayerEntityLinks: [
+    {
+      id: 'l1',
+      nonPlayerEntity: { id: 'n1', type: 'HumanNpc' as const, name: 'Mr. Knott' },
+      playerFacingName: 'The landlord',
+      playerFacingDescription: null,
+    },
+  ],
+  itemLinks: [],
+  handouts: [],
+  keeperNotesMentions: [{ targetType: 'HumanNpc' as const, targetId: 'n1', ownerType: null, ownerId: null, name }],
+})
+
+function MentionsStory({ document, name }: { document: RichTextDocument; name: string | null }) {
+  return (
+    <StoryMsal tokens="granted">
+      <StoryProviders
+        seed={(client) => {
+          client.setQueryData(['campaigns', 'story-campaign', 'members'], storyMembers())
+        }}
+      >
+        <KeeperNotesSection
+          campaignId="story-campaign"
+          scenarioId="story-scenario"
+          sceneId="story-scene"
+          keeperNotes={document}
+          notesVersion={4}
+          mentionMaterial={storyMentionMaterial(name)}
+        />
+      </StoryProviders>
+    </StoryMsal>
+  )
+}
+
+export const ReadingWithLiveMention: Story = {
+  render: () => <MentionsStory document={knottMention('Old name')} name="Mr. Knott" />,
+}
+
+export const ReadingWithRemovedMention: Story = {
+  render: () => <MentionsStory document={knottMention('Mr. Knott')} name={null} />,
+}
+
+export const EditingWithMentionMenu: Story = {
+  render: () => <MentionsStory document={knottMention('Mr. Knott')} name="Mr. Knott" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Keeper notes' }))
+    const box = canvas.getByRole('textbox', { name: 'Keeper notes' })
+    box.focus()
+    await userEvent.keyboard('{End}@')
+    await canvas.findByRole('listbox', { name: 'Mention suggestions' })
+  },
+}

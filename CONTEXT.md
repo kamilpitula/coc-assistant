@@ -98,6 +98,10 @@ A Scene's link to a Human NPC or Mythos Creature, carrying the Player-facing nam
 **Keeper notes**:
 The Keeper's own notes on a Scenario, a Scene, or an Item; never shown to Players. Plain text on a Scenario, rich text on a Scene or an Item.
 
+**Mention**:
+A reference in Scene Keeper notes to an Investigator, Non-Player Entity, Item, or Handout, shown with its current name.
+_Avoid_: tag, reference; and 'link' for a Mention itself (a Mention is not a Non-Player Entity link or Item link, and adds none).
+
 **Location**:
 Where a Scene takes place, as free text.
 

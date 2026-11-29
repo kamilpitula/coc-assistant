@@ -45,6 +45,8 @@ const material: Scene = {
   nonPlayerEntityLinks: [npcLink, creatureLink],
   itemLinks: [],
   handouts: [],
+  investigatorsPresent: [],
+  keeperNotesMentions: [],
 }
 
 interface BodyStoryArgs {

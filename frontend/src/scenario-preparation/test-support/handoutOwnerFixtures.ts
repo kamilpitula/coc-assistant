@@ -23,6 +23,8 @@ export function corbittHouse(status: SceneStatus): Scene {
     nonPlayerEntityLinks: [],
     itemLinks: [],
     handouts: [],
+    investigatorsPresent: [],
+    keeperNotesMentions: [],
   }
 }
 
