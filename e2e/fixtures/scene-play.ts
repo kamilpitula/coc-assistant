@@ -69,12 +69,11 @@ async function ok(response: Awaited<ReturnType<APIRequestContext['post']>>, desc
 }
 
 /**
- * Creates, submits, and approves a valid Point Buy Investigator for the Player who owns `playerBearer`, as the Keeper who owns
- * `keeperBearer`, and returns its id. This is the API form of the wizard journey, which investigator-lifecycle.spec.ts covers.
+ * Creates and submits a valid Point Buy Investigator for the Player who owns `playerBearer`, and returns its id.
+ * This is the API form of the wizard journey, which investigator-lifecycle.spec.ts covers.
  */
-export async function createApprovedInvestigatorViaApi(
+export async function createSubmittedInvestigatorViaApi(
   request: APIRequestContext,
-  keeperBearer: string,
   playerBearer: string,
   campaignId: string,
   name: string,
@@ -88,6 +87,22 @@ export async function createApprovedInvestigatorViaApi(
   await ok(await request.post(`${investigators}/mine/character-sheet/rolls/luck`, { headers: { Authorization: playerBearer } }), 'roll Luck')
   await ok(await request.post(`${investigators}/mine/character-sheet/rolls/edu-improvement-checks`, { headers: { Authorization: playerBearer } }), 'roll the EDU check')
   await ok(await request.post(`${investigators}/mine/submit`, { headers: { Authorization: playerBearer } }), 'submit the Investigator')
+  return id
+}
+
+/**
+ * Creates, submits, and approves a valid Point Buy Investigator for the Player who owns `playerBearer`, as the Keeper who owns
+ * `keeperBearer`, and returns its id.
+ */
+export async function createApprovedInvestigatorViaApi(
+  request: APIRequestContext,
+  keeperBearer: string,
+  playerBearer: string,
+  campaignId: string,
+  name: string,
+): Promise<string> {
+  const investigators = `${API_ORIGIN}/api/campaigns/${campaignId}/investigators`
+  const id = await createSubmittedInvestigatorViaApi(request, playerBearer, campaignId, name)
   await ok(await request.post(`${investigators}/${id}/approve`, { headers: { Authorization: keeperBearer } }), 'approve the Investigator')
   return id
 }

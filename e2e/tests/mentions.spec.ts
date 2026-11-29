@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
-import { newAccount, signIn } from '../fixtures/auth'
-import { createCampaignViaUi } from '../fixtures/campaigns'
+import { newAccount, signIn, signInNewContext } from '../fixtures/auth'
+import { createCampaignViaUi, issueInviteViaUi } from '../fixtures/campaigns'
 import { API_ORIGIN, joinAsNewPlayer, openAndCaptureBearer } from '../fixtures/investigators'
 import { itemLinksApiUrl, itemsApiUrl } from '../fixtures/items'
 import { humanNpcsApiUrl } from '../fixtures/non-player-entities'
@@ -9,7 +9,7 @@ import { linksApiUrl } from '../fixtures/scene-links'
 import { handoutsApiUrl, textDocument } from '../fixtures/scene-handouts'
 import { scenariosApiUrl } from '../fixtures/scenarios'
 import { keeperNotesSection, keeperNotesSectionEditor, scenesApiUrl } from '../fixtures/scenes'
-import { createApprovedInvestigatorViaApi, startSceneViaApi } from '../fixtures/scene-play'
+import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, startSceneViaApi } from '../fixtures/scene-play'
 
 /**
  * Traces to specs/mentions/spec.md Scenarios and to specs/mentions/ux.md (PBI-MEN-001):
@@ -21,6 +21,11 @@ import { createApprovedInvestigatorViaApi, startSceneViaApi } from '../fixtures/
  * - "Mentions are refused outside Scene Keeper notes"
  * - "Mentions never resolve across Campaigns"
  * - the Run surface (specs/scene-play/ux.md section 25)
+ * And to PBI-MEN-002:
+ * - "This Scene's material is suggested first" (MEN-UX-10, MEN-UX-13, MEN-UX-14)
+ * - "Only Approved Investigators can be mentioned" (MEN-UX-2)
+ * - "Mention targets are the Keeper's alone"
+ * - a Rest Handout grouped by owner (MEN-UX-10)
  * Exceptions: none.
  */
 
@@ -508,6 +513,154 @@ test.describe('Mentions in Scene Keeper notes', () => {
     await test.step('the Active Scene shows the Mention chip in reading', async () => {
       await page.goto(`/campaigns/${campaignId}/active-scene`)
       await expect(page.getByText('Mr. Knott')).toBeVisible()
+    })
+  })
+
+  test("This Scene's material is suggested first", async ({ page }) => {
+    const table = await prepareMentionTable(page, 'SuggestedFirst')
+    await postJson(page.request, itemsApiUrl(API_ORIGIN, table.campaignId), table.bearer, {
+      name: "Walter's ring",
+      playerFacingDescription: table.itemDescription,
+      keeperNotes: null,
+    })
+
+    await test.step('MEN-UX-10, MEN-UX-14: "@walter" lists this Scene before the rest of the Campaign', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('@walter')
+      const listbox = page.getByRole('listbox', { name: 'Mention suggestions' })
+      await expect(listbox).toBeVisible()
+      await expect(
+        listbox.getByRole('group', { name: 'This Scene: Items' }).getByRole('option', { name: "Walter Corbitt's diary, Item" }),
+      ).toBeVisible()
+      await expect(
+        listbox.getByRole('group', { name: 'Rest of the Campaign: Items' }).getByRole('option', { name: "Walter's ring, Item" }),
+      ).toBeVisible()
+      const order = await listbox.evaluate((element) =>
+        [...element.querySelectorAll('[role="option"]')].map((row) => row.getAttribute('aria-label')),
+      )
+      expect(order).toEqual(["Walter Corbitt's diary, Item", "Walter's ring, Item"])
+    })
+
+    await test.step('MEN-UX-13: a bare "@" shows only This Scene with the hint', async () => {
+      await page.keyboard.press('Escape')
+      await page.keyboard.type(' @')
+      const listbox = page.getByRole('listbox', { name: 'Mention suggestions' })
+      await expect(listbox).toBeVisible()
+      await expect(page.getByText('Type to search the rest of the Campaign.')).toBeVisible()
+      await expect(page.getByText('Rest of the Campaign', { exact: true })).toHaveCount(0)
+    })
+  })
+
+  test('Only Approved Investigators can be mentioned', async ({ page, browser }) => {
+    const table = await prepareMentionTable(page, 'ApprovedOnly')
+    const token = await issueInviteViaUi(page, table.campaignId)
+    const harvey = await joinAsNewPlayer(browser, token, 'Harvey')
+    const chet = await joinAsNewPlayer(browser, token, 'Chet')
+    const lucy = await joinAsNewPlayer(browser, token, 'Lucy')
+    const harveyBearer = await openAndCaptureBearer(harvey.page, `/campaigns/${table.campaignId}`)
+    const chetBearer = await openAndCaptureBearer(chet.page, `/campaigns/${table.campaignId}`)
+    const lucyBearer = await openAndCaptureBearer(lucy.page, `/campaigns/${table.campaignId}`)
+    await createApprovedInvestigatorViaApi(page.request, table.bearer, harveyBearer, table.campaignId, 'Harvey Walters')
+    const chetId = await createApprovedInvestigatorViaApi(page.request, table.bearer, chetBearer, table.campaignId, 'Chet Owens')
+    await createSubmittedInvestigatorViaApi(page.request, lucyBearer, table.campaignId, 'Lucy Ward')
+
+    await test.step('MEN-UX-2: a bare "@" on the Prepared Scene offers the Approved Investigators, never the Submitted one', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('@')
+      await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeVisible()
+      await expect(page.getByRole('option', { name: 'Harvey Walters, Approved Investigator' })).toBeVisible()
+      await expect(page.getByRole('option', { name: 'Chet Owens, Approved Investigator' })).toBeVisible()
+      await expect(page.getByRole('option', { name: /Lucy Ward/ })).toHaveCount(0)
+    })
+
+    await test.step('MEN-UX-2: on the Active Scene "@ha" offers him under the Rest, "@lu" finds nothing', async () => {
+      await startSceneViaApi(page.request, table.bearer, table.campaignId, table.sceneId, [chetId])
+      await page.goto(table.scenePath)
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('@ha')
+      await expect(
+        page.getByRole('group', { name: 'Rest of the Campaign: Investigators' }).getByRole('option', { name: 'Harvey Walters, Approved Investigator' }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      await page.keyboard.type(' @lu')
+      await expect(page.getByText('No matches.')).toBeVisible()
+    })
+
+    await harvey.context.close()
+    await chet.context.close()
+    await lucy.context.close()
+  })
+
+  test("Mention targets are the Keeper's alone", async ({ page, browser }) => {
+    const keeper = newAccount('Keeper')
+    await signIn(page, keeper)
+    const campaignId = await createCampaignViaUi(page, `TargetsAlone ${keeper.oid.slice(0, 6)}`)
+    const bearer = await openAndCaptureBearer(page, `/campaigns/${campaignId}`)
+
+    const token = await issueInviteViaUi(page, campaignId)
+    const player = await joinAsNewPlayer(browser, token, 'Harvey')
+    const playerBearer = await openAndCaptureBearer(player.page, `/campaigns/${campaignId}`)
+
+    const otherKeeper = newAccount('OtherKeeper')
+    const other = await signInNewContext(browser, otherKeeper)
+    const otherCampaignId = await createCampaignViaUi(other.page, `Other ${otherKeeper.oid.slice(0, 6)}`)
+    const otherBearer = await openAndCaptureBearer(other.page, `/campaigns/${otherCampaignId}`)
+
+    await test.step('the Keeper gets 200 with the four lists, a Player and another Campaign Keeper get 404', async () => {
+      const targetsUrl = `${API_ORIGIN}/api/campaigns/${campaignId}/mention-targets`
+      const keeperAnswer = await page.request.get(targetsUrl, { headers: { Authorization: bearer } })
+      expect(keeperAnswer.status(), 'GET mention-targets as Keeper').toBe(200)
+      const body = (await keeperAnswer.json()) as {
+        investigators: unknown[]
+        nonPlayerEntities: unknown[]
+        items: unknown[]
+        handouts: unknown[]
+      }
+      expect(Object.keys(body).sort()).toEqual(['handouts', 'investigators', 'items', 'nonPlayerEntities'])
+
+      const playerAnswer = await page.request.get(targetsUrl, { headers: { Authorization: playerBearer } })
+      expect(playerAnswer.status(), 'GET mention-targets as Player').toBe(404)
+      const otherAnswer = await page.request.get(targetsUrl, { headers: { Authorization: otherBearer } })
+      expect(otherAnswer.status(), "GET mention-targets as another Campaign's Keeper").toBe(404)
+    })
+
+    await player.context.close()
+    await other.context.close()
+  })
+
+  test('A Rest Handout is grouped by its owner and inserts a chip', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'RestHandout')
+    const ringId = await postJson(page.request, itemsApiUrl(API_ORIGIN, table.campaignId), table.bearer, {
+      name: "Walter's ring",
+      playerFacingDescription: table.itemDescription,
+      keeperNotes: null,
+    })
+    await postJson(page.request, itemsApiUrl(API_ORIGIN, table.campaignId, `/${ringId}/handouts`), table.bearer, {
+      kind: 'ReadAloud',
+      visibility: 'PlayerFacing',
+      title: 'Engraving',
+      content: textDocument('Tiny letters'),
+    })
+
+    await test.step('MEN-UX-10: "@engr" shows "Handouts of Walter\'s ring"', async () => {
+      await openNotesEditor(page, table.scenePath)
+      await keeperNotesSectionEditor(page).click()
+      await page.keyboard.type('@engr')
+      const listbox = page.getByRole('listbox', { name: 'Mention suggestions' })
+      await expect(listbox).toBeVisible()
+      await expect(
+        listbox.getByRole('group', { name: "Rest of the Campaign: Handouts of Walter's ring" }).getByRole('option', { name: "Engraving, Handout of Walter's ring" }),
+      ).toBeVisible()
+    })
+
+    await test.step('MEN-UX-4: Enter inserts the Handout chip with a following space', async () => {
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeHidden()
+      await expect(keeperNotesSectionEditor(page).getByText('Engraving', { exact: true })).toBeVisible()
+      await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
     })
   })
 })
