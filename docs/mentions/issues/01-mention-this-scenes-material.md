@@ -28,14 +28,14 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Scope, Men
 - A save is never refused because a target no longer exists.
 
 ## Verification
-- [ ] The UX specification is recorded and linked from the spec before UI work starts.
-- [ ] A Mention of this Scene's material is inserted, saved, and shown with the target's current name.
-- [ ] A renamed target shows its new name; a deleted target shows "Removed: <last known name>".
-- [ ] Any other rich-text field refuses the Mention node with 400.
-- [ ] Resolution never returns a name from another Campaign.
-- [ ] CONTEXT.md and ADR 0015 are updated.
-- [ ] Unit and integration tests cover node validation, resolution, and Campaign scoping.
-- [ ] Playwright E2E covers the mentions scenarios "The Keeper mentions a linked Non-Player Entity", "A Mention shows the target's current name", "A Mention of a deleted target shows as removed", "A save with a Mention of a deleted target is accepted", "Mentions are refused outside Scene Keeper notes", and "Mentions never resolve across Campaigns".
+- [x] The UX specification is recorded and linked from the spec before UI work starts.
+- [x] A Mention of this Scene's material is inserted, saved, and shown with the target's current name.
+- [x] A renamed target shows its new name; a deleted target shows "Removed: <last known name>".
+- [x] Any other rich-text field refuses the Mention node with 400.
+- [x] Resolution never returns a name from another Campaign.
+- [x] CONTEXT.md and ADR 0015 are updated.
+- [x] Unit and integration tests cover node validation, resolution, and Campaign scoping.
+- [x] Playwright E2E covers the mentions scenarios "The Keeper mentions a linked Non-Player Entity", "A Mention shows the target's current name", "A Mention of a deleted target shows as removed", "A save with a Mention of a deleted target is accepted", "Mentions are refused outside Scene Keeper notes", and "Mentions never resolve across Campaigns".
 
 ## Refinement Protocol
 A change to the Mention node or resolution updates the mentions spec, its ux.md, ADR 0015, CONTEXT.md, the shared rich-text fixtures, and tests together.
