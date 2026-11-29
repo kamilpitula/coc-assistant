@@ -102,11 +102,6 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     return false
   }
 
-  /** Atomic: the caret cannot enter the chip, so Backspace and Delete remove it whole. */
-  isIsolated(): true {
-    return true
-  }
-
   decorate(): ReactElement {
     return <MentionChip targetType={this.__targetType} targetId={this.__targetId} lastKnownName={this.__lastKnownName} />
   }
