@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { MentionCandidate } from '@/shared/components/mention-menu/mention-candidate'
 import { insertMentionCandidate, MentionMenuOption } from '@/shared/components/mention-menu/mention-menu-option'
-import { MentionMenuList } from '@/shared/components/mention-menu/mention-menu'
+import { MentionMenuList, MentionMenuPortal } from '@/shared/components/mention-menu/mention-menu'
 import { createDismissalTracker, createMentionTrigger } from '@/shared/components/mention-menu/mention-trigger'
 import { RichTextEditor } from '@/shared/components/rich-text-editor/rich-text-editor'
 import { createTestEditor } from '@/shared/test-support/richTextEditor'
@@ -186,6 +186,35 @@ describe('insertMentionCandidate', () => {
       return { text: selection.anchor.getNode().getTextContent(), offset: selection.anchor.offset }
     })
     expect(caret).toEqual({ text: ' ', offset: 1 })
+  })
+})
+
+describe('mention menu placement', () => {
+  it('portals the menu into the given anchor element instead of rendering in place', () => {
+    const anchor = document.createElement('div')
+    anchor.id = 'anchor'
+    document.body.append(anchor)
+    const { container } = render(
+      <div id="editor">
+        <MentionMenuPortal anchorElementRef={{ current: anchor }}>
+          <p>menu</p>
+        </MentionMenuPortal>
+      </div>,
+    )
+
+    expect(anchor).toContainElement(screen.getByText('menu'))
+    expect(container.querySelector('#editor')).not.toContainElement(screen.getByText('menu'))
+    anchor.remove()
+  })
+
+  it('renders nothing while the anchor is unset', () => {
+    render(
+      <MentionMenuPortal anchorElementRef={{ current: null }}>
+        <p>menu</p>
+      </MentionMenuPortal>,
+    )
+
+    expect(screen.queryByText('menu')).not.toBeInTheDocument()
   })
 })
 
