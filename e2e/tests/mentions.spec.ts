@@ -201,6 +201,151 @@ test.describe('Mentions in Scene Keeper notes', () => {
     })
   })
 
+  test('Backspace and Delete remove a Mention whole, and undo restores it', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'Atomic')
+    await saveNotesViaApi(
+      page.request,
+      table.campaignId,
+      table.scenarioId,
+      table.sceneId,
+      table.bearer,
+      paragraphWith({ type: 'text', version: 1, text: 'Ask ' }, mentionOf('HumanNpc', table.npcId, 'Mr. Knott'), { type: 'text', version: 1, text: ' soon.' }),
+      0,
+    )
+
+    await openNotesEditor(page, table.scenePath)
+    const editor = keeperNotesSectionEditor(page)
+    const chip = () => editor.getByText('Mr. Knott', { exact: true })
+
+    // The DOM selection Lexical maps from a click settles asynchronously; poll for it before keying.
+    const domCaret = () =>
+      page.evaluate(() => {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0) {
+          return null
+        }
+        return { text: selection.anchorNode?.textContent ?? null, offset: selection.anchorOffset }
+      })
+
+    await test.step('MEN-UX-9: a real click before the chip plus Delete removes it whole', async () => {
+      const box = await chip().boundingBox()
+      expect(box).not.toBeNull()
+      await page.mouse.click(box!.x - 2, box!.y + box!.height / 2)
+      await page.keyboard.press('Home')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      // Typing proves the editor caret reached the end of "Ask "; removing the typed letter re-arms it there.
+      await page.keyboard.type('X')
+      await expect(editor).toContainText('Ask X')
+      await page.keyboard.press('Backspace')
+      await expect(chip()).toBeVisible()
+      await page.keyboard.press('Delete')
+
+      await expect(chip()).toHaveCount(0)
+      await expect(keeperNotesSection(page).getByText('Saving...')).toBeVisible({ timeout: 15000 })
+      await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
+      await page.keyboard.press('Control+z')
+      await expect(chip()).toBeVisible()
+    })
+
+    await test.step('MEN-UX-9: a real click after the chip plus one Backspace removes it whole', async () => {
+      const box = await chip().boundingBox()
+      expect(box).not.toBeNull()
+      // The click lands inside the space after the chip; one ArrowLeft reaches the chip boundary.
+      await page.mouse.click(box!.x + box!.width + 2, box!.y + box!.height / 2)
+      await expect.poll(domCaret, { timeout: 5000 }).toEqual({ text: ' soon.', offset: 1 })
+      await page.keyboard.press('ArrowLeft')
+      await expect.poll(domCaret, { timeout: 5000 }).toEqual({ text: ' soon.', offset: 0 })
+      await page.keyboard.press('Backspace')
+
+      await expect(chip()).toHaveCount(0)
+      await expect(editor).toContainText('Ask')
+      await expect(editor).toContainText('soon.')
+      await expect(keeperNotesSection(page).getByText('Saving...')).toBeVisible({ timeout: 15000 })
+      await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
+    })
+  })
+
+  test('Arrow keys, typing, and Shift+Arrow treat a Mention as one atomic chip', async ({ page }) => {
+    const table = await prepareMentionTable(page, 'AtomicKeys')
+    await saveNotesViaApi(
+      page.request,
+      table.campaignId,
+      table.scenarioId,
+      table.sceneId,
+      table.bearer,
+      paragraphWith({ type: 'text', version: 1, text: 'Ask ' }, mentionOf('HumanNpc', table.npcId, 'Mr. Knott'), { type: 'text', version: 1, text: ' soon.' }),
+      0,
+    )
+
+    await openNotesEditor(page, table.scenePath)
+    const editor = keeperNotesSectionEditor(page)
+    const chip = () => editor.getByText('Mr. Knott', { exact: true })
+
+    // Each arrow press is verified against the DOM caret, so a lost keypress fails loudly instead of cascading.
+    const caretText = () =>
+      page.evaluate(() => {
+        const selection = window.getSelection()
+        if (!selection || selection.rangeCount === 0) {
+          return null
+        }
+        return { text: selection.anchorNode?.textContent ?? null, offset: selection.anchorOffset }
+      })
+    const pressArrowUntil = async (key: 'ArrowLeft' | 'ArrowRight', text: string | null, offset: number) => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await page.keyboard.press(key)
+        try {
+          await expect.poll(caretText, { timeout: 2000 }).toEqual({ text, offset })
+          return
+        } catch {
+          continue
+        }
+      }
+      throw new Error(`caret never reached ${JSON.stringify(text)}@${offset}`)
+    }
+
+    await test.step('arrows step over the chip one press each way and typing lands beside it', async () => {
+      await page.keyboard.press('End')
+      await expect.poll(caretText, { timeout: 5000 }).toEqual({ text: ' soon.', offset: 6 })
+      for (let index = 0; index < 6; index += 1) {
+        await pressArrowUntil('ArrowLeft', ' soon.', 6 - index - 1)
+      }
+      await page.keyboard.type('X')
+      await expect(editor).toContainText('X soon.')
+      await expect(chip()).toBeVisible()
+
+      await pressArrowUntil('ArrowLeft', 'X soon.', 0)
+      await pressArrowUntil('ArrowLeft', 'Ask ', 4)
+      await page.keyboard.type('Y')
+      await expect(editor).toContainText('Ask Y')
+      await expect(chip()).toBeVisible()
+
+      await pressArrowUntil('ArrowRight', 'X soon.', 0)
+      await page.keyboard.type('!')
+      await expect(editor).toContainText('!X soon.')
+      await expect(chip()).toBeVisible()
+    })
+
+    await test.step('Shift+Arrow selects the chip whole', async () => {
+      await page.keyboard.press('Control+a')
+      await page.keyboard.press('ArrowLeft')
+      await expect.poll(caretText, { timeout: 5000 }).toEqual({ text: 'Ask Y', offset: 0 })
+      for (let index = 0; index < 5; index += 1) {
+        await page.keyboard.press('ArrowRight')
+      }
+      await expect.poll(caretText, { timeout: 5000 }).toEqual({ text: 'Ask Y', offset: 5 })
+      await page.keyboard.down('Shift')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.up('Shift')
+      await page.keyboard.type('Z')
+
+      await expect(chip()).toHaveCount(0)
+      await expect(editor).toContainText('Ask YZ!X soon.')
+    })
+  })
+
   test('A Mention shows the target current name', async ({ page }) => {
     const table = await prepareMentionTable(page, 'Rename')
     await saveNotesViaApi(
