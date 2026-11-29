@@ -6,6 +6,7 @@ import { createRef, StrictMode, type ReactNode, type Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KeeperNotesConflictError, SceneNotFoundError, SceneValidationError } from '@/scenario-preparation/services/sceneApi'
+import type { MentionTargetsData } from '@/scenario-preparation/services/mentionTargetApi'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
 import { KeeperNotesSection, type KeeperNotesSectionHandle, type SceneMentionMaterial } from './keeper-notes-section'
@@ -530,9 +531,29 @@ const mentionMaterial = (name: string | null): SceneMentionMaterial => ({
   keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name }],
 })
 
-vi.mock('@/campaign-play/hooks/useApprovedInvestigatorNames', () => ({
-  useApprovedInvestigatorNames: () => ({ names: new Map([['harvey', 'Harvey Walters']]), isError: false, refetch: vi.fn() }),
+const mentionTargetsHook = vi.hoisted(() => ({
+  value: { data: undefined as MentionTargetsData | null | undefined, isError: false, isSuccess: false },
 }))
+
+vi.mock('@/scenario-preparation/hooks/useMentionTargets', () => ({
+  useMentionTargets: () => mentionTargetsHook.value,
+}))
+
+const sceneMaterialWithLinks = (): SceneMentionMaterial => ({
+  status: 'Prepared',
+  investigatorsPresent: [],
+  nonPlayerEntityLinks: [
+    {
+      id: 'l1',
+      nonPlayerEntity: { id: 'n1', type: 'HumanNpc', name: 'Mr. Knott' },
+      playerFacingName: 'The landlord',
+      playerFacingDescription: null,
+    },
+  ],
+  itemLinks: [{ id: 'l2', item: { id: 'k1', name: "Walter Corbitt's diary", holder: null, handouts: [] } }],
+  handouts: [{ id: 'h1', kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' }],
+  keeperNotesMentions: [],
+})
 
 describe('KeeperNotesSection mentions', () => {
   beforeEach(() => {
@@ -601,5 +622,61 @@ describe('KeeperNotesSection mentions', () => {
 
     expect(editorBox()).toHaveTextContent('Mr. Knott')
     expect(editorBox()).not.toHaveTextContent('Old name')
+  })
+
+  it("keeps this Scene's rows selectable while the rest of the Campaign still loads", async () => {
+    mentionTargetsHook.value = { data: undefined, isError: false, isSuccess: false }
+    setup(undefined, { keeperNotes: notes('Ask '), mentionMaterial: sceneMaterialWithLinks() })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await userEvent.click(editorBox())
+    await userEvent.keyboard('@')
+
+    expect(screen.getByRole('listbox', { name: 'Mention suggestions' })).toBeVisible()
+    expect(screen.getByRole('option', { name: 'Mr. Knott, Human NPC' })).toBeVisible()
+    expect(screen.getByRole('option', { name: "Walter Corbitt's diary, Item" })).toBeVisible()
+    expect(screen.getByRole('option', { name: 'The front door, Handout of this Scene' })).toBeVisible()
+    expect(screen.getByText('Loading Investigators...')).toBeInTheDocument()
+  })
+
+  it("keeps this Scene's rows selectable after the rest of the Campaign failed to load", async () => {
+    mentionTargetsHook.value = { data: null, isError: false, isSuccess: true }
+    setup(undefined, { keeperNotes: notes('Ask '), mentionMaterial: sceneMaterialWithLinks() })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await userEvent.click(editorBox())
+    await userEvent.keyboard('@kno')
+
+    expect(screen.getByRole('option', { name: 'Mr. Knott, Human NPC' })).toBeVisible()
+    expect(screen.getByText("Couldn't load Investigators.")).toBeInTheDocument()
+    expect(screen.getByText("Couldn't load the rest of the Campaign.")).toBeInTheDocument()
+  })
+
+  it('offers the rest of the Campaign once its targets load', async () => {
+    mentionTargetsHook.value = {
+      data: {
+        investigators: [
+          { id: 'harvey', name: 'Harvey Walters' },
+          { id: 'lucy', name: 'Lucy Ward' },
+        ],
+        nonPlayerEntities: [],
+        items: [],
+        handouts: [],
+      },
+      isError: false,
+      isSuccess: true,
+    }
+    setup(undefined, {
+      keeperNotes: notes('Ask '),
+      mentionMaterial: { ...sceneMaterialWithLinks(), status: 'Active', investigatorsPresent: ['harvey'] },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+    await userEvent.click(editorBox())
+    await userEvent.keyboard('@lucy')
+
+    expect(screen.getByText('No matches in this Scene.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Rest of the Campaign: Investigators' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Lucy Ward, Approved Investigator' })).toBeVisible()
   })
 })

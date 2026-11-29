@@ -1,15 +1,16 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 
-import { useApprovedInvestigatorNames } from '@/campaign-play/hooks/useApprovedInvestigatorNames'
+import { useMentionTargets } from '@/scenario-preparation/hooks/useMentionTargets'
 import { useKeeperNotesAutosave } from '@/scenario-preparation/hooks/useKeeperNotesAutosave'
 import type { KeeperNotesSaveState } from '@/scenario-preparation/services/keeperNotesSave'
-import { sceneMentionCandidates, type MentionMaterial } from '@/scenario-preparation/services/mentionCandidates'
+import { campaignMentionCandidates, sceneMentionCandidates, type MentionMaterial } from '@/scenario-preparation/services/mentionCandidates'
 import { withResolvedMentionNames } from '@/scenario-preparation/services/mentionNames'
 import type { KeeperNotesMention, NonPlayerEntityLink, SceneStatus } from '@/scenario-preparation/types/Scene'
 import type { HandoutSummary } from '@/scenario-preparation/types/Handout'
 import type { ItemLink } from '@/scenario-preparation/types/Item'
 import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
-import { MentionMenu, type MentionInvestigatorsState } from '@/shared/components/mention-menu/mention-menu'
+import { MentionMenu } from '@/shared/components/mention-menu/mention-menu'
+import type { MentionTargetsState } from '@/shared/components/mention-menu/mention-menu-notices'
 import { isEmptyRichText } from '@/shared/services/richText'
 import type { RichTextDocument } from '@/shared/types/RichText'
 import { RichTextEditor } from '@/shared/components/rich-text-editor/rich-text-editor'
@@ -317,16 +318,29 @@ function ReadingKeeperNotes({
   )
 }
 
-/** The Mention typeahead for the notes editor: this Scene's candidates with the roster's loading state. */
+/** The Mention typeahead for the notes editor: this Scene's candidates first, then the rest of the Campaign. */
 function MentionEditorMenu({ campaignId, sceneId, mentionMaterial }: { campaignId: string; sceneId: string; mentionMaterial: SceneMentionMaterial }) {
-  const { names: investigatorNames, isError: investigatorNamesFailed } = useApprovedInvestigatorNames(campaignId)
-  const candidates = useMemo(
-    () => sceneMentionCandidates(toMentionMaterial(sceneId, mentionMaterial), investigatorNames ?? new Map()),
+  const targetsQuery = useMentionTargets(campaignId, true)
+  const targets = targetsQuery.data
+  const investigatorNames = useMemo(
+    () => new Map((targets?.investigators ?? []).map((investigator) => [investigator.id, investigator.name] as const)),
+    [targets],
+  )
+  const sceneCandidates = useMemo(
+    () => sceneMentionCandidates(toMentionMaterial(sceneId, mentionMaterial), investigatorNames),
     [mentionMaterial, sceneId, investigatorNames],
   )
-  const investigators: MentionInvestigatorsState =
-    investigatorNames === undefined ? (investigatorNamesFailed ? 'failed' : 'loading') : 'ready'
-  return <MentionMenu candidates={candidates} investigatorsState={investigators} />
+  const candidates = useMemo(
+    () =>
+      targets === undefined || targets === null
+        ? sceneCandidates
+        : [...sceneCandidates, ...campaignMentionCandidates(targets, sceneCandidates)],
+    [sceneCandidates, targets],
+  )
+  const failed = targetsQuery.isError || (targetsQuery.isSuccess && targets === null)
+  const targetsState: MentionTargetsState =
+    targets === undefined || targets === null ? (failed ? 'failed' : 'loading') : 'ready'
+  return <MentionMenu candidates={candidates} targetsState={targetsState} />
 }
 
 function EditingKeeperNotes({

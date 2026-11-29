@@ -13,20 +13,12 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode, type 
 
 import { createPortal } from 'react-dom'
 
+import { visibleMentionCandidates } from '@/shared/components/mention-menu/mention-menu-filter'
+import { mentionMenuNotices, type MentionSceneNotice, type MentionTargetsState } from '@/shared/components/mention-menu/mention-menu-notices'
 import type { MentionCandidate } from '@/shared/components/mention-menu/mention-candidate'
 import { insertMentionCandidate, MentionMenuOption } from '@/shared/components/mention-menu/mention-menu-option'
 import { createDismissalTracker, createMentionTrigger, mentionTriggerMatch } from '@/shared/components/mention-menu/mention-trigger'
 import { cn } from '@/shared/components/utils'
-
-/** The Investigator names behind the Investigators subheading: ready, still loading, or failed to load. */
-export type MentionInvestigatorsState = 'ready' | 'loading' | 'failed'
-
-const GROUP_ORDER: Array<{ key: string; title: string; types: ReadonlyArray<MentionCandidate['targetType']> }> = [
-  { key: 'investigators', title: 'Investigators', types: ['Investigator'] },
-  { key: 'entities', title: 'Non-Player Entities', types: ['HumanNpc', 'MythosCreature'] },
-  { key: 'items', title: 'Items', types: ['Item'] },
-  { key: 'handouts', title: 'Handouts', types: ['Handout'] },
-]
 
 const TYPE_ICONS: Record<MentionCandidate['targetType'], LucideIcon> = {
   Investigator: UserRound,
@@ -37,9 +29,9 @@ const TYPE_ICONS: Record<MentionCandidate['targetType'], LucideIcon> = {
 }
 
 interface MentionMenuProps {
-  /** This Scene's Mention material, in menu order. */
+  /** This Scene's and the rest of the Campaign's Mention material, in menu order. */
   candidates: MentionCandidate[]
-  investigatorsState: MentionInvestigatorsState
+  targetsState: MentionTargetsState
 }
 
 function textBeforeCaret(editor: LexicalEditor): string | null {
@@ -53,11 +45,11 @@ function textBeforeCaret(editor: LexicalEditor): string | null {
 }
 
 /**
- * The "@" typeahead for this Scene's material (specs/mentions/ux.md section 4): a grouped menu under the caret that
- * inserts a Mention chip. Typing "@" at a word start opens it; it never opens inside a web link. Escape closes it and
- * leaves the typed text, and it stays closed until a new "@" is typed.
+ * The "@" typeahead for this Scene's material and the rest of the Campaign (specs/mentions/ux.md section 4): a grouped
+ * menu under the caret that inserts a Mention chip. Typing "@" at a word start opens it; it never opens inside a web
+ * link. Escape closes it and leaves the typed text, and it stays closed until a new "@" is typed.
  */
-export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps) {
+export function MentionMenu({ candidates, targetsState }: MentionMenuProps) {
   const [editor] = useLexicalComposerContext()
   const [query, setQuery] = useState<string | null>(null)
   const menuId = useId()
@@ -84,11 +76,10 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
     if (query === null) {
       return []
     }
-    const lowered = query.toLowerCase()
-    return candidates
-      .filter((candidate) => candidate.name.toLowerCase().includes(lowered))
-      .map((candidate) => new MentionMenuOption(candidate))
+    return visibleMentionCandidates(candidates, query).map((candidate) => new MentionMenuOption(candidate))
   }, [candidates, query])
+
+  const shown = useMemo(() => (query === null ? [] : visibleMentionCandidates(candidates, query)), [candidates, query])
 
   const onSelectOption = useCallback(
     (option: MentionMenuOption, nodeToReplace: TextNode | null, closeMenu: () => void) => {
@@ -122,7 +113,8 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
           menuId={menuId}
           matchingString={matchingString}
           candidates={candidates}
-          investigatorsState={investigatorsState}
+          shown={shown}
+          targetsState={targetsState}
           options={options}
           selectedIndex={selectedIndex}
           onHighlight={setHighlightedIndex}
@@ -130,7 +122,7 @@ export function MentionMenu({ candidates, investigatorsState }: MentionMenuProps
         />
       </MentionMenuPortal>
     ),
-    [candidates, investigatorsState, menuId, options],
+    [candidates, menuId, options, shown, targetsState],
   )
 
   return (
@@ -167,23 +159,96 @@ export function MentionMenuPortal({
   return target === null ? null : createPortal(children, target)
 }
 
+interface MentionMenuSubheading {
+  subheading: string
+  rows: MentionCandidate[]
+}
+
+/** Consecutive rows sharing a subheading, in candidate order (specs/mentions/ux.md section 4.2, Structure). */
+function runsBySubheading(rows: MentionCandidate[]): MentionMenuSubheading[] {
+  const runs: MentionMenuSubheading[] = []
+  for (const row of rows) {
+    const last = runs[runs.length - 1]
+    if (last !== undefined && last.subheading === row.subheading) {
+      last.rows.push(row)
+    } else {
+      runs.push({ subheading: row.subheading, rows: [row] })
+    }
+  }
+  return runs
+}
+
+/** The polite live-region text counting both groups (MEN-A11Y-4). */
+function liveRegionText(count: number): string {
+  if (count === 0) {
+    return 'No matches'
+  }
+  return `${count} ${count === 1 ? 'suggestion' : 'suggestions'}`
+}
+
+/** The row under This Scene for its notice, if any. */
+function sceneNoticeRow(notice: MentionSceneNotice): ReactNode {
+  switch (notice) {
+    case 'empty':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Nothing in this Scene to mention yet.</p>
+    case 'allEmpty':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Nothing to mention yet.</p>
+    case 'noMatch':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">No matches in this Scene.</p>
+    case null:
+      return null
+  }
+}
+
+/** The row under the Rest heading for its notice, if any. */
+function restNoticeRow(notice: 'loading' | 'failed' | null): ReactNode {
+  switch (notice) {
+    case 'loading':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Loading the rest of the Campaign...</p>
+    case 'failed':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Couldn&apos;t load the rest of the Campaign.</p>
+    case null:
+      return null
+  }
+}
+
+/** The row in the Investigators subheading while the targets load or after they failed, if any. */
+function investigatorsStateRow(notice: 'loading' | 'failed' | null): ReactNode {
+  switch (notice) {
+    case 'loading':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Loading Investigators...</p>
+    case 'failed':
+      return <p className="px-2 py-2 text-sm text-muted-foreground">Couldn&apos;t load Investigators.</p>
+    case null:
+      return undefined
+  }
+}
+
+function showInvestigatorsGroup(rows: MentionCandidate[], notice: 'loading' | 'failed' | null): boolean {
+  return rows.length > 0 || notice !== null
+}
+
 interface MentionMenuListProps {
   menuId: string
   matchingString: string
+  /** All candidates before filtering, so the hint knows whether the rest has rows. */
   candidates: MentionCandidate[]
-  investigatorsState: MentionInvestigatorsState
+  /** The visible rows in rendered order: exactly the plugin's options, in the same order. */
+  shown: MentionCandidate[]
+  targetsState: MentionTargetsState
   options: MentionMenuOption[]
   selectedIndex: number | null
   onHighlight: (index: number) => void
   onSelect: (option: MentionMenuOption) => void
 }
 
-/** The grouped menu body: "This Scene" with type subheadings, rows at least 40px tall, and state rows. */
+/** The grouped menu body: "This Scene" with type subheadings, then "Rest of the Campaign" once typed. */
 export function MentionMenuList({
   menuId,
   matchingString,
   candidates,
-  investigatorsState,
+  shown,
+  targetsState,
   options,
   selectedIndex,
   onHighlight,
@@ -204,12 +269,16 @@ export function MentionMenuList({
     }
   }, [editor, menuId, options, selectedIndex])
   const byKey = useMemo(() => new Map(options.map((option, index) => [option.key, { option, index }])), [options])
-  const shown = useMemo(
-    () => candidates.filter((candidate) => candidate.name.toLowerCase().includes(matchingString.toLowerCase())),
-    [candidates, matchingString],
-  )
-  const liveText = shown.length === 0 ? 'No matches' : `${shown.length} ${shown.length === 1 ? 'suggestion' : 'suggestions'}`
-  const empty = candidates.length === 0 && investigatorsState === 'ready'
+  const notices = mentionMenuNotices({
+    sceneShown: shown.filter((candidate) => candidate.group === 'scene').length,
+    restShown: shown.filter((candidate) => candidate.group === 'campaign').length,
+    restTotal: candidates.filter((candidate) => candidate.group === 'campaign').length,
+    query: matchingString,
+    targetsState,
+  })
+  const sceneInvestigators = shown.filter((candidate) => candidate.group === 'scene' && candidate.targetType === 'Investigator')
+  const sceneRuns = runsBySubheading(shown.filter((candidate) => candidate.group === 'scene' && candidate.targetType !== 'Investigator'))
+  const restRuns = runsBySubheading(shown.filter((candidate) => candidate.group === 'campaign'))
 
   return (
     <div
@@ -221,36 +290,62 @@ export function MentionMenuList({
       <div aria-hidden="true" className="px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
         This Scene
       </div>
-      {empty ? (
-        <p className="px-2 py-2 text-sm text-muted-foreground">Nothing in this Scene to mention yet.</p>
-      ) : (
+      {showInvestigatorsGroup(sceneInvestigators, notices.investigatorsNotice) && (
+        <MentionMenuGroup
+          menuId={menuId}
+          label="This Scene: Investigators"
+          title="Investigators"
+          candidates={sceneInvestigators}
+          byKey={byKey}
+          selectedIndex={selectedIndex}
+          onHighlight={onHighlight}
+          onSelect={onSelect}
+          stateRow={investigatorsStateRow(notices.investigatorsNotice)}
+        />
+      )}
+      {sceneRuns.map((run) => (
+        <MentionMenuGroup
+          key={`scene:${run.subheading}`}
+          menuId={menuId}
+          label={`This Scene: ${run.subheading}`}
+          title={run.subheading}
+          candidates={run.rows}
+          byKey={byKey}
+          selectedIndex={selectedIndex}
+          onHighlight={onHighlight}
+          onSelect={onSelect}
+        />
+      ))}
+      {sceneNoticeRow(notices.sceneNotice)}
+      {notices.hintVisible && (
+        <p className="px-2 py-2 text-sm text-muted-foreground">Type to search the rest of the Campaign.</p>
+      )}
+      {notices.restVisible && (
         <>
-          {GROUP_ORDER.map((group) => (
+          <div aria-hidden="true" className="px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Rest of the Campaign
+          </div>
+          {restNoticeRow(notices.restNotice)}
+          {restRuns.map((run) => (
             <MentionMenuGroup
-              key={group.key}
+              key={`campaign:${run.subheading}`}
               menuId={menuId}
-              title={group.title}
-              candidates={shown.filter((candidate) => group.types.includes(candidate.targetType))}
+              label={`Rest of the Campaign: ${run.subheading}`}
+              title={run.subheading}
+              candidates={run.rows}
               byKey={byKey}
               selectedIndex={selectedIndex}
               onHighlight={onHighlight}
               onSelect={onSelect}
-              stateRow={
-                group.key === 'investigators' && investigatorsState !== 'ready' ? (
-                  <p className="px-2 py-2 text-sm text-muted-foreground">
-                    {investigatorsState === 'loading' ? 'Loading Investigators...' : "Couldn't load Investigators."}
-                  </p>
-                ) : undefined
-              }
             />
           ))}
-          {shown.length === 0 && (
-            <p className="px-2 py-2 text-sm text-muted-foreground">No matches in this Scene.</p>
-          )}
         </>
       )}
+      {notices.noMatchesVisible && (
+        <p className="px-2 py-2 text-sm text-muted-foreground">No matches.</p>
+      )}
       <div role="status" aria-live="polite" className="sr-only">
-        {liveText}
+        {liveRegionText(shown.length)}
       </div>
     </div>
   )
@@ -258,6 +353,8 @@ export function MentionMenuList({
 
 interface MentionMenuGroupProps {
   menuId: string
+  /** The accessible name, carrying the group as well as the subheading (MEN-A11Y-1). */
+  label: string
   title: string
   candidates: MentionCandidate[]
   byKey: ReadonlyMap<string, { option: MentionMenuOption; index: number }>
@@ -267,12 +364,12 @@ interface MentionMenuGroupProps {
   stateRow?: ReactNode
 }
 
-function MentionMenuGroup({ menuId, title, candidates, byKey, selectedIndex, onHighlight, onSelect, stateRow }: MentionMenuGroupProps) {
+function MentionMenuGroup({ menuId, label, title, candidates, byKey, selectedIndex, onHighlight, onSelect, stateRow }: MentionMenuGroupProps) {
   if (candidates.length === 0 && stateRow === undefined) {
     return null
   }
   return (
-    <div role="group" aria-label={title}>
+    <div role="group" aria-label={label}>
       <div aria-hidden="true" className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
         {title}
       </div>

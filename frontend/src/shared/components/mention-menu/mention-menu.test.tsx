@@ -12,19 +12,22 @@ import { createDismissalTracker, createMentionTrigger } from '@/shared/component
 import { RichTextEditor } from '@/shared/components/rich-text-editor/rich-text-editor'
 import { createTestEditor } from '@/shared/test-support/richTextEditor'
 
-const knott: MentionCandidate = { key: 'HumanNpc:n1', targetType: 'HumanNpc', targetId: 'n1', name: 'Mr. Knott', detail: 'Human NPC', ownerType: null, ownerId: null }
-const diary: MentionCandidate = { key: 'Item:k1', targetType: 'Item', targetId: 'k1', name: "Walter Corbitt's diary", detail: 'Item', ownerType: null, ownerId: null }
-const harvey: MentionCandidate = { key: 'Investigator:harvey', targetType: 'Investigator', targetId: 'harvey', name: 'Harvey Walters', detail: 'Approved Investigator', ownerType: null, ownerId: null }
-const door: MentionCandidate = { key: 'Handout:h1', targetType: 'Handout', targetId: 'h1', name: 'The front door', detail: 'Handout of this Scene', ownerType: 'Scene', ownerId: 's1' }
+const knott: MentionCandidate = { key: 'HumanNpc:n1', targetType: 'HumanNpc', targetId: 'n1', name: 'Mr. Knott', detail: 'Human NPC', ownerType: null, ownerId: null, group: 'scene', subheading: 'Non-Player Entities' }
+const diary: MentionCandidate = { key: 'Item:k1', targetType: 'Item', targetId: 'k1', name: "Walter Corbitt's diary", detail: 'Item', ownerType: null, ownerId: null, group: 'scene', subheading: 'Items' }
+const harvey: MentionCandidate = { key: 'Investigator:harvey', targetType: 'Investigator', targetId: 'harvey', name: 'Harvey Walters', detail: 'Approved Investigator', ownerType: null, ownerId: null, group: 'scene', subheading: 'Investigators' }
+const door: MentionCandidate = { key: 'Handout:h1', targetType: 'Handout', targetId: 'h1', name: 'The front door', detail: 'Handout of this Scene', ownerType: 'Scene', ownerId: 's1', group: 'scene', subheading: 'Handouts' }
+const lucy: MentionCandidate = { key: 'Investigator:lucy', targetType: 'Investigator', targetId: 'lucy', name: 'Lucy Ward', detail: 'Approved Investigator', ownerType: null, ownerId: null, group: 'campaign', subheading: 'Investigators' }
+const ring: MentionCandidate = { key: 'Item:k2', targetType: 'Item', targetId: 'k2', name: "Walter's ring", detail: 'Item', ownerType: null, ownerId: null, group: 'campaign', subheading: 'Items' }
 
 function listProps(overrides: Partial<Parameters<typeof MentionMenuList>[0]> = {}) {
-  const options = [new MentionMenuOption(knott)]
+  const shown = [harvey, knott, diary, door]
   return {
     menuId: 'menu',
     matchingString: '',
-    candidates: [harvey, knott, diary, door],
-    investigatorsState: 'ready' as const,
-    options,
+    candidates: shown,
+    shown,
+    targetsState: 'ready' as const,
+    options: shown.map((candidate) => new MentionMenuOption(candidate)),
     selectedIndex: 0 as number | null,
     onHighlight: vi.fn(),
     onSelect: vi.fn(),
@@ -49,19 +52,20 @@ describe('mention menu list', () => {
 
     expect(screen.getByRole('listbox', { name: 'Mention suggestions' })).toBeInTheDocument()
     expect(screen.getByText('This Scene')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'This Scene: Non-Player Entities' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Mr. Knott, Human NPC' })).toBeInTheDocument()
   })
 
   it('shows the empty state for a Scene with no material', () => {
-    renderList(listProps({ candidates: [], options: [] }))
+    renderList(listProps({ candidates: [], shown: [], options: [] }))
 
-    expect(screen.getByText('Nothing in this Scene to mention yet.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing to mention yet.')).toBeInTheDocument()
   })
 
   it('shows the no-match state with a polite live region', () => {
-    renderList(listProps({ matchingString: 'zzz', options: [] }))
+    renderList(listProps({ matchingString: 'zzz', shown: [], options: [] }))
 
-    expect(screen.getByText('No matches in this Scene.')).toBeInTheDocument()
+    expect(screen.getByText('No matches.')).toBeInTheDocument()
     expect(screen.getByText('No matches')).toBeInTheDocument()
   })
 
@@ -72,19 +76,124 @@ describe('mention menu list', () => {
   })
 
   it('shows the Investigators loading and failed states while the other groups work', () => {
-    const { unmount } = renderList(listProps({ investigatorsState: 'loading' }))
+    const { unmount } = renderList(listProps({ targetsState: 'loading' }))
     expect(screen.getByText('Loading Investigators...')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Mr. Knott, Human NPC' })).toBeInTheDocument()
     unmount()
 
-    renderList(listProps({ investigatorsState: 'failed' }))
+    renderList(listProps({ targetsState: 'failed' }))
     expect(screen.getByText("Couldn't load Investigators.")).toBeInTheDocument()
+  })
+
+  it('shows only This Scene with the hint on a bare "@"', () => {
+    const scene = [harvey, knott, diary, door]
+    renderList(
+      listProps({
+        candidates: [...scene, lucy, ring],
+        shown: scene,
+        options: scene.map((candidate) => new MentionMenuOption(candidate)),
+      }),
+    )
+
+    expect(screen.getByText('Type to search the rest of the Campaign.')).toBeInTheDocument()
+    expect(screen.queryByText('Rest of the Campaign')).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Lucy Ward, Approved Investigator' })).not.toBeInTheDocument()
+    expect(screen.getByText('4 suggestions')).toBeInTheDocument()
+  })
+
+  it('shows the rest of the Campaign after This Scene once typed, with group aria-labels', () => {
+    const shown = [harvey, lucy, ring]
+    renderList(
+      listProps({
+        matchingString: 'a',
+        candidates: [harvey, knott, diary, door, lucy, ring],
+        shown,
+        options: shown.map((candidate) => new MentionMenuOption(candidate)),
+      }),
+    )
+
+    expect(screen.getByText('Rest of the Campaign')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'This Scene: Investigators' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Rest of the Campaign: Investigators' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Rest of the Campaign: Items' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Lucy Ward, Approved Investigator' })).toBeInTheDocument()
+    expect(screen.getByText('3 suggestions')).toBeInTheDocument()
+  })
+
+  it('renders the options in rendered order, so keyboard navigation follows the rows', () => {
+    const shown = [harvey, lucy, ring]
+    const props = listProps({
+      matchingString: 'a',
+      candidates: [harvey, knott, diary, door, lucy, ring],
+      shown,
+      options: shown.map((candidate) => new MentionMenuOption(candidate)),
+    })
+    renderList(props)
+
+    expect(screen.getAllByRole('option').map((row) => row.getAttribute('id'))).toEqual(
+      props.options.map((option) => `menu-${option.key}`),
+    )
+  })
+
+  it('shows the empty Scene row with the hint when typed nothing matches there but the rest has rows', () => {
+    renderList(
+      listProps({
+        candidates: [lucy, ring],
+        shown: [],
+        options: [],
+      }),
+    )
+
+    expect(screen.getByText('Nothing in this Scene to mention yet.')).toBeInTheDocument()
+    expect(screen.getByText('Type to search the rest of the Campaign.')).toBeInTheDocument()
+  })
+
+  it('shows the Scene no-match row when typed with a match only in the rest', () => {
+    renderList(
+      listProps({
+        matchingString: 'lucy',
+        candidates: [harvey, lucy],
+        shown: [lucy],
+        options: [new MentionMenuOption(lucy)],
+      }),
+    )
+
+    expect(screen.getByText('No matches in this Scene.')).toBeInTheDocument()
+    expect(screen.getByText('Rest of the Campaign')).toBeInTheDocument()
+  })
+
+  it('shows the rest loading and failed rows when typed while the targets load or failed', () => {
+    const { unmount } = renderList(
+      listProps({
+        matchingString: 'w',
+        candidates: [harvey, lucy],
+        shown: [harvey],
+        options: [new MentionMenuOption(harvey)],
+        targetsState: 'loading',
+      }),
+    )
+
+    expect(screen.getByText('Loading the rest of the Campaign...')).toBeInTheDocument()
+    expect(screen.getByText('Rest of the Campaign')).toBeInTheDocument()
+    unmount()
+
+    renderList(
+      listProps({
+        matchingString: 'w',
+        candidates: [harvey, lucy],
+        shown: [harvey],
+        options: [new MentionMenuOption(harvey)],
+        targetsState: 'failed',
+      }),
+    )
+
+    expect(screen.getByText("Couldn't load the rest of the Campaign.")).toBeInTheDocument()
   })
 
   it('marks the highlighted row selected and selects on click', () => {
     const onSelect = vi.fn()
     const onHighlight = vi.fn()
-    renderList(listProps({ onSelect, onHighlight }))
+    renderList(listProps({ onSelect, onHighlight, selectedIndex: 1 }))
 
     const row = screen.getByRole('option', { name: 'Mr. Knott, Human NPC' })
     expect(row).toHaveAttribute('aria-selected', 'true')
@@ -94,7 +203,7 @@ describe('mention menu list', () => {
     expect(onSelect.mock.calls[0]?.[0]).toBeInstanceOf(MentionMenuOption)
 
     fireEvent.mouseEnter(screen.getByRole('option', { name: 'Mr. Knott, Human NPC' }))
-    expect(onHighlight).toHaveBeenCalledWith(0)
+    expect(onHighlight).toHaveBeenCalledWith(1)
   })
 })
 
