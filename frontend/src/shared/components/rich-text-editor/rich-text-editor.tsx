@@ -1,3 +1,12 @@
+import {
+  $createTextNode,
+  $getSelection,
+  $isElementNode,
+  $isRangeSelection,
+  $isTextNode,
+  type LexicalEditor,
+  type RangeSelection,
+} from 'lexical'
 import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
@@ -7,7 +16,7 @@ import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin'
 import { ListPlugin } from '@lexical/react/LexicalListPlugin'
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
-import { useEffect, useState, type Ref } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 
 import { RichTextLinkDialog } from '@/shared/components/rich-text-link-dialog/rich-text-link-dialog'
 import { RichTextToolbar, type ToolbarButton } from '@/shared/components/rich-text-toolbar/rich-text-toolbar'
@@ -49,6 +58,8 @@ interface RichTextEditorProps {
   onChange: (value: RichTextDocument | null) => void
   /** The rich-text profile: only Scene Keeper notes author Mentions (default 'standard'). */
   profile?: RichTextProfile
+  /** Plugins inside the composer, such as the Mention typeahead for Scene Keeper notes. */
+  mentionMenu?: ReactNode
 }
 
 function NormalizationPlugin({ profile }: { profile: RichTextProfile }) {
@@ -57,7 +68,48 @@ function NormalizationPlugin({ profile }: { profile: RichTextProfile }) {
   return null
 }
 
-function ToolbarPlugin() {
+/** The character before the caret, or null at the start of the text. */
+function charBeforeCaret(selection: RangeSelection): string | null {
+  const node = selection.anchor.getNode()
+  if ($isTextNode(node)) {
+    const text = node.getTextContent()
+    if (selection.anchor.offset > 0) {
+      return text[selection.anchor.offset - 1] ?? null
+    }
+    const previous = node.getPreviousSibling()
+    if ($isTextNode(previous)) {
+      const previousText = previous.getTextContent()
+      return previousText[previousText.length - 1] ?? null
+    }
+    return null
+  }
+  if ($isElementNode(node)) {
+    const child = node.getChildren()[selection.anchor.offset - 1]
+    if ($isTextNode(child)) {
+      const text = child.getTextContent()
+      return text[text.length - 1] ?? null
+    }
+  }
+  return null
+}
+
+/** Inserts "@" at the caret for the Mention menu, with a leading space unless one (or the start) precedes it. */
+function insertMentionTrigger(editor: LexicalEditor): void {
+  editor.update(() => {
+    const selection = $getSelection()
+    if (!$isRangeSelection(selection)) {
+      return
+    }
+    if (!selection.isCollapsed()) {
+      const end = selection.isBackward() ? selection.anchor : selection.focus
+      selection.anchor.set(end.key, end.offset, end.type)
+    }
+    const before = charBeforeCaret(selection)
+    selection.insertNodes([$createTextNode(`${before !== null && before !== ' ' ? ' ' : ''}@`)])
+  })
+}
+
+function ToolbarPlugin({ profile }: { profile: RichTextProfile }) {
   const [editor] = useLexicalComposerContext()
   const [state, setState] = useState<ToolbarState>(EMPTY_TOOLBAR_STATE)
   const [dialog, setDialog] = useState<{ open: boolean; url: string | null }>({ open: false, url: null })
@@ -76,6 +128,12 @@ function ToolbarPlugin() {
       openLinkDialog()
       return
     }
+    if (button === 'mention') {
+      if (!state.link) {
+        insertMentionTrigger(editor)
+      }
+      return
+    }
     applyToolbarAction(editor, button, state)
   }
 
@@ -90,7 +148,7 @@ function ToolbarPlugin() {
 
   return (
     <>
-      <RichTextToolbar state={state} onAction={press} />
+      <RichTextToolbar state={state} onAction={press} showMention={profile === 'sceneKeeperNotes'} />
       <RichTextLinkDialog
         open={dialog.open}
         editingUrl={dialog.url}
@@ -108,7 +166,7 @@ function ToolbarPlugin() {
  * editable area limited to the allowed nodes. Tab and Shift+Tab leave the editor (SP-A11Y-14), because no tab or
  * indentation plugin is registered.
  */
-export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid, initialValue, onChange, profile = 'standard' }: RichTextEditorProps) {
+export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid, initialValue, onChange, profile = 'standard', mentionMenu }: RichTextEditorProps) {
   const [initialConfig] = useState(() => ({
     namespace: 'rich-text-editor',
     nodes: [...richTextEditorNodes(profile)],
@@ -122,7 +180,7 @@ export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid
   return (
     <LexicalComposer initialConfig={initialConfig}>
       <div className="rounded-md border border-input shadow-sm focus-within:ring-2 focus-within:ring-ring aria-[invalid=true]:border-destructive" aria-invalid={invalid ? true : undefined}>
-        <ToolbarPlugin />
+        <ToolbarPlugin profile={profile} />
         <RichTextPlugin
           contentEditable={
             <ContentEditable
@@ -142,6 +200,7 @@ export function RichTextEditor({ id, editorRef, labelledBy, describedBy, invalid
       <ListPlugin />
       <LinkPlugin validateUrl={isAllowedLinkUrl} attributes={LINK_ATTRIBUTES} />
       <NormalizationPlugin profile={profile} />
+      {mentionMenu}
       <OnChangePlugin
         ignoreSelectionChange
         onChange={(editorState) => {

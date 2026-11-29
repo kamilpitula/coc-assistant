@@ -1,7 +1,15 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 
+import { useApprovedInvestigatorNames } from '@/campaign-play/hooks/useApprovedInvestigatorNames'
 import { useKeeperNotesAutosave } from '@/scenario-preparation/hooks/useKeeperNotesAutosave'
 import type { KeeperNotesSaveState } from '@/scenario-preparation/services/keeperNotesSave'
+import { sceneMentionCandidates, type MentionMaterial } from '@/scenario-preparation/services/mentionCandidates'
+import { withResolvedMentionNames } from '@/scenario-preparation/services/mentionNames'
+import type { KeeperNotesMention, NonPlayerEntityLink, SceneStatus } from '@/scenario-preparation/types/Scene'
+import type { HandoutSummary } from '@/scenario-preparation/types/Handout'
+import type { ItemLink } from '@/scenario-preparation/types/Item'
+import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
+import { MentionMenu, type MentionInvestigatorsState } from '@/shared/components/mention-menu/mention-menu'
 import { isEmptyRichText } from '@/shared/services/richText'
 import type { RichTextDocument } from '@/shared/types/RichText'
 import { RichTextEditor } from '@/shared/components/rich-text-editor/rich-text-editor'
@@ -9,6 +17,27 @@ import { RichTextView } from '@/shared/components/rich-text-view/rich-text-view'
 import { Alert } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/components/ui/collapsible'
+
+/** This Scene's material for Mention insertion and chip resolution (specs/mentions/spec.md, Suggestions; spec.md, Resolution). */
+export interface SceneMentionMaterial {
+  status: SceneStatus
+  investigatorsPresent: string[]
+  nonPlayerEntityLinks: NonPlayerEntityLink[]
+  itemLinks: ItemLink[]
+  handouts: HandoutSummary[]
+  keeperNotesMentions: KeeperNotesMention[]
+}
+
+function toMentionMaterial(sceneId: string, material: SceneMentionMaterial): MentionMaterial {
+  return {
+    sceneId,
+    status: material.status,
+    investigatorsPresent: material.investigatorsPresent,
+    nonPlayerEntityLinks: material.nonPlayerEntityLinks,
+    itemLinks: material.itemLinks,
+    handouts: material.handouts,
+  }
+}
 
 /** The visible save status for each autosave state (specs/scenario-preparation/ux.md section 73.2). */
 function statusText(state: KeeperNotesSaveState): string {
@@ -54,6 +83,8 @@ interface KeeperNotesSectionProps {
   sceneId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
+  /** This Scene's Mention material and resolved Mention names; without it the section edits plain rich text. */
+  mentionMaterial?: SceneMentionMaterial
   /** Hides the reading state's Edit while the Scene page edits the title and location (ux.md section 14). */
   hideEdit?: boolean
   /**
@@ -92,7 +123,7 @@ interface EditingKeeperNotesHandle {
  * section 73). A live update refreshes the reading state but never replaces text being edited; saving names the
  * version the editor opened with, and a stale save offers the newer notes or keeps mine.
  */
-export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, hideEdit = false, collapsible = false, onLeave, sectionRef }: KeeperNotesSectionProps) {
+export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, mentionMaterial, hideEdit = false, collapsible = false, onLeave, sectionRef }: KeeperNotesSectionProps) {
   const [editing, setEditing] = useState(false)
   const [returnedFromEdit, setReturnedFromEdit] = useState(false)
   const [open, setOpen] = useState(true)
@@ -120,6 +151,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
         <ReadingKeeperNotes
           keeperNotes={keeperNotes}
           notesVersion={notesVersion}
+          mentionMaterial={mentionMaterial}
           hideEdit={hideEdit}
           autoFocusEdit={returnedFromEdit}
           onEdit={startEditing}
@@ -130,6 +162,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
       <CollapsibleReadingKeeperNotes
         keeperNotes={keeperNotes}
         notesVersion={notesVersion}
+        mentionMaterial={mentionMaterial}
         hideEdit={hideEdit}
         autoFocusEdit={returnedFromEdit}
         open={open}
@@ -146,6 +179,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
       sceneId={sceneId}
       keeperNotes={keeperNotes}
       notesVersion={notesVersion}
+      mentionMaterial={mentionMaterial}
       editorRef={editingRef}
       onLeave={onLeave}
       onDone={() => {
@@ -164,6 +198,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
 function CollapsibleReadingKeeperNotes({
   keeperNotes,
   notesVersion,
+  mentionMaterial,
   hideEdit,
   autoFocusEdit,
   open,
@@ -172,6 +207,7 @@ function CollapsibleReadingKeeperNotes({
 }: {
   keeperNotes: RichTextDocument | null
   notesVersion: number
+  mentionMaterial?: SceneMentionMaterial
   hideEdit: boolean
   autoFocusEdit: boolean
   open: boolean
@@ -206,7 +242,7 @@ function CollapsibleReadingKeeperNotes({
           )}
         </div>
         <CollapsibleContent>
-          <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} />
+          <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} />
         </CollapsibleContent>
       </section>
     </Collapsible>
@@ -218,9 +254,23 @@ function CollapsibleReadingKeeperNotes({
  * it renders its document once; keying only the view keeps the heading and buttons (and their focus) mounted while a
  * live update lands (SPL-UX-80).
  */
-function ReadingKeeperNotesText({ keeperNotes, notesVersion }: { keeperNotes: RichTextDocument | null; notesVersion: number }) {
+function ReadingKeeperNotesText({
+  keeperNotes,
+  notesVersion,
+  mentionMaterial,
+}: {
+  keeperNotes: RichTextDocument | null
+  notesVersion: number
+  mentionMaterial?: SceneMentionMaterial
+}) {
   return keeperNotes && !isEmptyRichText(keeperNotes) ? (
-    <RichTextView key={notesVersion} document={keeperNotes} />
+    <MentionNamesProvider mentions={mentionMaterial?.keeperNotesMentions ?? []}>
+      <RichTextView
+        key={notesVersion}
+        document={keeperNotes}
+        profile={mentionMaterial === undefined ? 'standard' : 'sceneKeeperNotes'}
+      />
+    </MentionNamesProvider>
   ) : (
     <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
   )
@@ -229,12 +279,14 @@ function ReadingKeeperNotesText({ keeperNotes, notesVersion }: { keeperNotes: Ri
 function ReadingKeeperNotes({
   keeperNotes,
   notesVersion,
+  mentionMaterial,
   hideEdit,
   autoFocusEdit,
   onEdit,
 }: {
   keeperNotes: RichTextDocument | null
   notesVersion: number
+  mentionMaterial?: SceneMentionMaterial
   hideEdit: boolean
   autoFocusEdit: boolean
   onEdit: () => void
@@ -260,9 +312,21 @@ function ReadingKeeperNotes({
           </Button>
         )}
       </div>
-      <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} />
+      <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} />
     </section>
   )
+}
+
+/** The Mention typeahead for the notes editor: this Scene's candidates with the roster's loading state. */
+function MentionEditorMenu({ campaignId, sceneId, mentionMaterial }: { campaignId: string; sceneId: string; mentionMaterial: SceneMentionMaterial }) {
+  const { names: investigatorNames, isError: investigatorNamesFailed } = useApprovedInvestigatorNames(campaignId)
+  const candidates = useMemo(
+    () => sceneMentionCandidates(toMentionMaterial(sceneId, mentionMaterial), investigatorNames ?? new Map()),
+    [mentionMaterial, sceneId, investigatorNames],
+  )
+  const investigators: MentionInvestigatorsState =
+    investigatorNames === undefined ? (investigatorNamesFailed ? 'failed' : 'loading') : 'ready'
+  return <MentionMenu candidates={candidates} investigatorsState={investigators} />
 }
 
 function EditingKeeperNotes({
@@ -271,6 +335,7 @@ function EditingKeeperNotes({
   sceneId,
   keeperNotes,
   notesVersion,
+  mentionMaterial,
   editorRef,
   onLeave,
   onDone,
@@ -289,8 +354,11 @@ function EditingKeeperNotes({
     }),
     [autosave],
   )
-  // The editor starts from the notes at edit time and is remounted with the newer notes on reload.
-  const [editorNotes, setEditorNotes] = useState(keeperNotes)
+  // The editor starts from the notes at edit time and is remounted with the newer notes on reload. Mentions take the
+  // current name as their last known name; this is not a change and saves nothing by itself.
+  const [editorNotes, setEditorNotes] = useState(() =>
+    withResolvedMentionNames(keeperNotes, mentionMaterial?.keeperNotesMentions ?? []),
+  )
   const [editorKey, setEditorKey] = useState(0)
   const [announcement, setAnnouncement] = useState<string | null>(null)
   // Whether the current save recovers from retrying, offline, or conflict; only such a save is announced.
@@ -338,7 +406,9 @@ function EditingKeeperNotes({
         Keeper notes
       </h2>
       <p id={hintId} className="text-sm text-muted-foreground">
-        Only you can read these. Changes save as you type.
+        {mentionMaterial === undefined
+          ? 'Only you can read these. Changes save as you type.'
+          : "Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material."}
       </p>
       <RichTextEditor
         key={editorKey}
@@ -349,6 +419,12 @@ function EditingKeeperNotes({
         invalid={autosave.tooLong}
         initialValue={editorNotes}
         onChange={autosave.edited}
+        profile={mentionMaterial === undefined ? 'standard' : 'sceneKeeperNotes'}
+        mentionMenu={
+          mentionMaterial === undefined ? undefined : (
+            <MentionEditorMenu campaignId={campaignId} sceneId={sceneId} mentionMaterial={mentionMaterial} />
+          )
+        }
       />
       {autosave.tooLong && (
         <p id={errorId} className="text-sm text-destructive">

@@ -109,6 +109,14 @@ function SceneDetail({ campaignId, scenarioId, scene, sceneUpdatedAt, onRefetch 
       sceneId={scene.id}
       keeperNotes={scene.keeperNotes}
       notesVersion={scene.notesVersion}
+      mentionMaterial={{
+        status: scene.status,
+        investigatorsPresent: scene.investigatorsPresent,
+        nonPlayerEntityLinks: scene.nonPlayerEntityLinks,
+        itemLinks: scene.itemLinks,
+        handouts: scene.handouts,
+        keeperNotesMentions: scene.keeperNotesMentions,
+      }}
       hideEdit={hideEdit}
       sectionRef={notesSectionRef}
     />
