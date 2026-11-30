@@ -63,6 +63,12 @@ describe('mention chip', () => {
       expect(icon.getAttribute('aria-hidden')).toBe('true')
     }
   })
+
+  it('keeps the wrapping decoration class (ux.md section 5)', () => {
+    const { container } = renderChip({ targetType: 'HumanNpc', targetId: 'n1', lastKnownName: 'Mr. Knott' }, [{ ...knott }])
+
+    expect(container.querySelector('[data-mention-chip]')).toHaveClass('[box-decoration-break:clone]')
+  })
 })
 
 // A live chip in the reading state with a Mention opening (specs/mentions/ux.md section 6, MEN-UX-11, MEN-A11Y-8).
@@ -94,6 +100,7 @@ describe('mention chip opening', () => {
     const link = screen.getByRole('link', { name: 'Mr. Knott' })
     expect(link).toBeInTheDocument()
     expect(link.getAttribute('href')).toBe('/campaigns/c1/human-npcs/n1?from=active-scene')
+    expect(link.querySelector('[data-mention-chip]')).toHaveClass('[box-decoration-break:clone]')
   })
 
   it('is never a link when removed, even with an opening', () => {

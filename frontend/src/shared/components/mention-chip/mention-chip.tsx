@@ -74,7 +74,7 @@ function MentionChipBody({ removed, targetType, shownName }: { removed: boolean;
       data-mention-chip={true}
       data-removed={removed ? 'true' : undefined}
       className={cn(
-        'inline rounded border border-input bg-muted px-1 font-normal break-words [box-decoration-break-clone]',
+        'inline rounded border border-input bg-muted px-1 font-normal break-words [box-decoration-break:clone]',
         removed && 'border-dashed text-muted-foreground',
       )}
     >
