@@ -22,7 +22,7 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
     - for a Handout only, `ownerType` (`Scene` or `Item`) and `ownerId`.
   - It is a leaf, allowed wherever text is allowed except inside a link.
 - **Save:** the Keeper notes endpoint ([scenario-preparation spec](../scenario-preparation/spec.md), Scene API) checks each Mention's shape only: the target type, the ids, the last known name, and the Handout owner fields. It never checks that the target exists, so a target deleted in another tab never blocks a save.
-- **Resolution:** `GET .../scenarios/{scenarioId}/scenes/{sceneId}` returns `keeperNotesMentions`, one entry per distinct target in the Keeper notes, as `{targetType, targetId, ownerType?, ownerId?, name}`.
+- **Resolution:** `GET .../scenarios/{scenarioId}/scenes/{sceneId}` returns `keeperNotesMentions`, one entry per distinct target in the Keeper notes, as `{targetType, targetId, ownerType?, ownerId?, ownerScenarioId?, name}`. `ownerScenarioId` is the owning Scenario of a Handout Mention resolved under its stored Scene owner, and null otherwise.
   - `name` is the target's current name when the target exists in this Campaign.
   - `name` is null when the target is missing or belongs to another Campaign. The UI then shows "Removed: <lastKnownName>".
   - Resolution is scoped to the Scene's Campaign, so no name from another Campaign is ever returned.
@@ -48,7 +48,7 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
     - a Non-Player Entity this Scene links opens `?panel=entity&link=<first link id>`;
     - an Item this Scene links opens `?panel=item&item=<id>`;
     - a Handout of this Scene or of a linked Item opens `?panel=handout&handout=<id>`.
-  - Anywhere else, the Mention navigates to the target's page:
+  - Anywhere else, the Mention navigates to the target's page, with `?from=active-scene` from the Active Scene where the page accepts an origin (the Human NPC, Mythos Creature, Item, and Scene Handout pages):
     - Investigator: `/campaigns/$campaignId/investigators/$investigatorId`;
     - Human NPC: `/campaigns/$campaignId/human-npcs/$humanNpcId`;
     - Mythos Creature: `/campaigns/$campaignId/mythos-creatures/$mythosCreatureId`;

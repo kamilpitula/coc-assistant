@@ -25,13 +25,14 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Click); [m
 - Opening a side panel keeps Run open.
 
 ## Verification
-- [ ] Each target type opens its side panel when one fits on the Active Scene page, and its page otherwise.
-- [ ] A modifier click and a middle-click open the page in a new tab.
-- [ ] A removed Mention is not a link.
-- [ ] Unit tests cover the mapping for every target type and context.
-- [ ] Playwright E2E covers the mentions scenarios "Clicking a Mention on the Active Scene opens its side panel" and "Clicking a Mention of unlinked material opens its page".
+- [x] Each target type opens its side panel when one fits on the Active Scene page, and its page otherwise.
+- [x] A modifier click and a middle-click open the page in a new tab.
+- [x] A removed Mention is not a link.
+- [x] Unit tests cover the mapping for every target type and context.
+- [x] Playwright E2E covers the mentions scenarios "Clicking a Mention on the Active Scene opens its side panel" and "Clicking a Mention of unlinked material opens its page".
 
 ## Refinement Protocol
 A change to click targets updates the mentions spec, its ux.md, and tests together.
 
 ## Follow-ups
+- Origins for the Investigator and Item Handout pages: a Mention opened from the Active Scene carries `?from=active-scene` only where the target page accepts an origin (Human NPC, Mythos Creature, Item, Scene Handout). The Investigator page (`campaigns.$campaignId.investigators.$investigatorId.tsx`) and the Item Handout page (`campaigns.$campaignId.items.$itemId.handouts.$handoutId.tsx`) declare no `originSearchSchema`, so from Run their Mention links show only the structural back link. Adding origins there means new route schemas and navigation ux section 4 rows (PBI-MEN-003 design record D2, rejected option C).
