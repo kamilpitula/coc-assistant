@@ -99,4 +99,10 @@ describe('investigatorSummaryFacts', () => {
   it('has no presence row while the Scene is Prepared', () => {
     expect(investigatorSummaryFacts(sheet(), 'Harvey Walters', null).map((fact) => fact.label)).not.toContain('This Scene')
   })
+
+  it('shows "not set" for SAN while its maximum is missing', () => {
+    const missingMaximum = sheet({ derived: { ...sheet().derived, sanity: { current: 55, maximum: null } } })
+
+    expect(investigatorSummaryFacts(missingMaximum, 'Harvey Walters', true).find((fact) => fact.label === 'SAN')).toEqual({ label: 'SAN', value: null })
+  })
 })

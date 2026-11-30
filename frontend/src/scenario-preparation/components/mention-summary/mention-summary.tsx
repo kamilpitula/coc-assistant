@@ -31,17 +31,22 @@ interface SummaryBodyProps {
 }
 
 /** Loading while a read settles, failed on a query error or a target missing after the notes resolved. */
-function statusOf(query: { isPending: boolean; isError: boolean }, data: unknown): MentionSummaryStatus {
+function statusOf(query: { isPending: boolean; isError: boolean }, missing: boolean): MentionSummaryStatus {
   if (query.isPending) {
     return 'loading'
   }
-  return query.isError || data === null || data === undefined ? 'error' : 'ready'
+  return query.isError || missing ? 'error' : 'ready'
+}
+
+/** True for a read with no data: a query error or a target missing after the notes resolved. */
+function missingData(data: unknown): boolean {
+  return data === null || data === undefined
 }
 
 function InvestigatorBody({ targetId, material }: SummaryBodyProps) {
   const query = useKeeperInvestigator(material.campaignId, targetId)
   const name = useMentionEntry('Investigator', targetId)?.name ?? ''
-  const status = statusOf(query, query.data)
+  const status = statusOf(query, missingData(query.data))
   // No presence row while the Scene is Prepared (specs/mentions/ux.md section 7.4).
   const present = material.status === 'Prepared' ? null : material.investigatorsPresent.includes(targetId)
   const facts = status === 'ready' && query.data ? investigatorSummaryFacts(query.data.characterSheet, query.data.playerName, present) : []
@@ -52,7 +57,7 @@ function InvestigatorBody({ targetId, material }: SummaryBodyProps) {
 function HumanNpcBody({ targetId, material }: SummaryBodyProps) {
   const query = useHumanNpc(material.campaignId, targetId, true)
   const name = useMentionEntry('HumanNpc', targetId)?.name ?? ''
-  const status = statusOf(query, query.data)
+  const status = statusOf(query, missingData(query.data))
   const playerFacingName = material.nonPlayerEntityLinks.find((link) => link.nonPlayerEntity.id === targetId)?.playerFacingName ?? null
   const facts = status === 'ready' && query.data ? humanNpcSummaryFacts(query.data, playerFacingName) : []
 
@@ -62,7 +67,7 @@ function HumanNpcBody({ targetId, material }: SummaryBodyProps) {
 function MythosCreatureBody({ targetId, material }: SummaryBodyProps) {
   const query = useMythosCreature(material.campaignId, targetId, true)
   const name = useMentionEntry('MythosCreature', targetId)?.name ?? ''
-  const status = statusOf(query, query.data)
+  const status = statusOf(query, missingData(query.data))
   const playerFacingName = material.nonPlayerEntityLinks.find((link) => link.nonPlayerEntity.id === targetId)?.playerFacingName ?? null
   const facts = status === 'ready' && query.data ? mythosCreatureSummaryFacts(query.data, playerFacingName) : []
 
@@ -81,7 +86,7 @@ function ItemBody({ targetId, material }: SummaryBodyProps) {
   const query = useItem(material.campaignId, targetId, true)
   const targets = useMentionTargets(material.campaignId, true)
   const name = useMentionEntry('Item', targetId)?.name ?? ''
-  const status = statusOf(query, query.data)
+  const status = statusOf(query, missingData(query.data))
   const holderName = status === 'ready' ? holderNameOf(targets.data?.investigators, query.data?.holder?.investigatorId ?? null) : null
   const facts = status === 'ready' && query.data ? itemSummaryFacts(query.data, holderName) : []
 
@@ -96,13 +101,6 @@ function handoutOwnerLabel(handout: { owner: { type: string; id: string; title: 
   return handout?.owner.title ?? ''
 }
 
-function handoutStatus(query: { isPending: boolean; isError: boolean }, handout: unknown, name: string | null | undefined): MentionSummaryStatus {
-  if (query.isPending) {
-    return 'loading'
-  }
-  return query.isError || !handout || !name ? 'error' : 'ready'
-}
-
 /**
  * A Handout makes no read of its own: the kind, visibility, and owner come from the shared Mention targets, and the
  * Reveal count from the Scene read's entry (PBI-MEN-004 design record D1).
@@ -111,7 +109,7 @@ function HandoutBody({ targetId, material }: SummaryBodyProps) {
   const targets = useMentionTargets(material.campaignId, true)
   const entry = useMentionEntry('Handout', targetId)
   const handout = targets.data?.handouts.find((candidate) => candidate.id === targetId)
-  const status = handoutStatus(targets, handout, entry?.name)
+  const status = statusOf(targets, !handout || !entry?.name)
   const ownerLabel = handoutOwnerLabel(handout, material.sceneId)
   const revealed = entry?.revealedToPresentCount == null ? null : { count: entry.revealedToPresentCount, present: material.investigatorsPresent.length }
   const facts = status === 'ready' && handout ? handoutSummaryFacts({ kind: handout.kind, visibility: handout.visibility }, ownerLabel, revealed) : []

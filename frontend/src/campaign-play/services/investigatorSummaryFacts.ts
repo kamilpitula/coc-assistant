@@ -6,14 +6,14 @@ function displayNumber(value: number | null): string | null {
 }
 
 function displaySanity(sanity: { current: number | null; maximum: number | null }): string | null {
-  return sanity.current === null ? null : `${sanity.current} of ${sanity.maximum}`
+  return sanity.current === null || sanity.maximum === null ? null : `${sanity.current} of ${sanity.maximum}`
 }
 
 /**
  * The Investigator rows of a Mention summary (specs/mentions/ux.md section 7.4): the Player's name, the Occupation, the
  * Character Sheet's single values for Hit Points, Magic Points, and Luck, Sanity as "{current} of {maximum}", and whether
- * the Investigator is present in this Scene (docs/game-rules sections 5.2-5.5 and 13). No presence row while the Scene is
- * Prepared, when `present` is null.
+ * the Investigator is present in this Scene (`docs/game-rules/coc7_character_creation_and_development_rules.md` sections
+ * 5.2-5.5 and 13). No presence row while the Scene is Prepared, when `present` is null.
  */
 export function investigatorSummaryFacts(sheet: CharacterSheetView, playerName: string | null, present: boolean | null): SummaryFact[] {
   const { derived } = sheet
