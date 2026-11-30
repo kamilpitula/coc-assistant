@@ -161,22 +161,28 @@ interface CampaignHandoutOwner {
   detailOwner: string
 }
 
-function campaignHandoutOwners(handouts: MentionTargetsData['handouts']): CampaignHandoutOwner[] {
-  const sceneTitleOwnerIds = new Map<string, Set<string>>()
+/** The distinct Scene owner ids per Scene title, so the suffix is added only when 2+ owners share a title. */
+function sceneTitleOwnerIds(handouts: MentionTargetsData['handouts']): Map<string, Set<string>> {
+  const ownerIdsByTitle = new Map<string, Set<string>>()
   for (const handout of handouts) {
     if (handout.owner.type === 'Scene') {
-      const ownerIds = sceneTitleOwnerIds.get(handout.owner.title) ?? new Set<string>()
+      const ownerIds = ownerIdsByTitle.get(handout.owner.title) ?? new Set<string>()
       ownerIds.add(handout.owner.id)
-      sceneTitleOwnerIds.set(handout.owner.title, ownerIds)
+      ownerIdsByTitle.set(handout.owner.title, ownerIds)
     }
   }
+  return ownerIdsByTitle
+}
+
+function campaignHandoutOwners(handouts: MentionTargetsData['handouts']): CampaignHandoutOwner[] {
+  const ownerIdsByTitle = sceneTitleOwnerIds(handouts)
   const seen = new Map<string, CampaignHandoutOwner>()
   for (const handout of handouts) {
     const key = `${handout.owner.type}:${handout.owner.id}`
     if (seen.has(key)) {
       continue
     }
-    const ambiguous = handout.owner.type === 'Scene' && (sceneTitleOwnerIds.get(handout.owner.title)?.size ?? 0) > 1
+    const ambiguous = handout.owner.type === 'Scene' && (ownerIdsByTitle.get(handout.owner.title)?.size ?? 0) > 1
     const detailOwner = ambiguous && handout.owner.scenarioTitle !== null ? `${handout.owner.title} (${handout.owner.scenarioTitle})` : handout.owner.title
     seen.set(key, {
       ownerType: handout.owner.type,
