@@ -1,6 +1,6 @@
 ---
 id: PBI-MEN-003
-status: todo
+status: done
 blocked_by: [PBI-MEN-001]
 ---
 
