@@ -9,7 +9,7 @@ import { linksApiUrl } from '../fixtures/scene-links'
 import { handoutsApiUrl, textDocument } from '../fixtures/scene-handouts'
 import { scenariosApiUrl } from '../fixtures/scenarios'
 import { keeperNotesSection, keeperNotesSectionEditor, scenesApiUrl } from '../fixtures/scenes'
-import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, playSceneViaApi, startSceneViaApi } from '../fixtures/scene-play'
+import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, giveItemViaApi, playSceneViaApi, revealHandoutViaApi, startSceneViaApi } from '../fixtures/scene-play'
 
 /**
  * Traces to specs/mentions/spec.md Scenarios and to specs/mentions/ux.md (PBI-MEN-001):
@@ -30,6 +30,10 @@ import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, pl
  * - "Clicking a Mention on the Active Scene opens its side panel" (MEN-UX-11, MEN-A11Y-8)
  * - "Clicking a Mention of unlinked material opens its page" (MEN-UX-11)
  * - "A modifier click and a middle-click open the page in a new tab" (MEN-UX-11)
+ * And to PBI-MEN-004:
+ * - "Hovering over a Mention shows its summary" (MEN-UX-12, MEN-UX-16, MEN-UX-17)
+ * - "A Handout summary shows its Reveal status" (MEN-UX-19)
+ * - tapping a Mention on touch (MEN-UX-18)
  * Exceptions: none.
  */
 
@@ -133,6 +137,64 @@ async function openNotesEditor(page: Page, scenePath: string): Promise<void> {
   await page.goto(scenePath)
   await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
   await expect(keeperNotesSectionEditor(page)).toBeFocused()
+}
+
+/**
+ * Creates, approves, and returns a valid Investigator for a new Player who joins through the Invite token. One token
+ * admits every Player: the Settings page offers "Replace link" instead of a second Invite once one is active.
+ */
+async function approvedInvestigator(page: Page, browser: Browser, campaignId: string, keeperBearer: string, token: string, name: string): Promise<string> {
+  const player = await joinAsNewPlayer(browser, token, name)
+  try {
+    const playerBearer = await openAndCaptureBearer(player.page, `/campaigns/${campaignId}`)
+    return await createApprovedInvestigatorViaApi(page.request, keeperBearer, playerBearer, campaignId, name)
+  } finally {
+    await player.context.close()
+  }
+}
+
+interface SummaryTable extends MentionTable {
+  harveyId: string
+}
+
+/** An Active Scene where the Player-facing "Walter Corbitt's diary" is held by Harvey, and the Keeper notes mention it. */
+async function prepareSummaryTable(page: Page, browser: Browser, label: string): Promise<SummaryTable> {
+  const table = await prepareMentionTable(page, label)
+  const token = await issueInviteViaUi(page, table.campaignId)
+  const harveyId = await approvedInvestigator(page, browser, table.campaignId, table.bearer, token, 'Harvey Walters')
+  await startSceneViaApi(page.request, table.bearer, table.campaignId, table.sceneId, [harveyId])
+  await giveItemViaApi(page.request, table.bearer, table.campaignId, table.itemId, harveyId)
+  await saveNotesViaApi(
+    page.request,
+    table.campaignId,
+    table.scenarioId,
+    table.sceneId,
+    table.bearer,
+    paragraphWith(mentionOf('Item', table.itemId, "Walter Corbitt's diary")),
+    0,
+  )
+  return { ...table, harveyId }
+}
+
+/** An Active Scene with three Investigators present where the Player-facing "The front door" reached two of them. */
+async function prepareRevealTable(page: Page, browser: Browser, label: string): Promise<MentionTable> {
+  const table = await prepareMentionTable(page, label)
+  const token = await issueInviteViaUi(page, table.campaignId)
+  const harveyId = await approvedInvestigator(page, browser, table.campaignId, table.bearer, token, 'Harvey Walters')
+  const lucyId = await approvedInvestigator(page, browser, table.campaignId, table.bearer, token, 'Lucy Ward')
+  const cyId = await approvedInvestigator(page, browser, table.campaignId, table.bearer, token, 'Cy Hart')
+  await startSceneViaApi(page.request, table.bearer, table.campaignId, table.sceneId, [harveyId, lucyId, cyId])
+  await revealHandoutViaApi(page.request, table.bearer, table.campaignId, table.handoutId, [harveyId, lucyId])
+  await saveNotesViaApi(
+    page.request,
+    table.campaignId,
+    table.scenarioId,
+    table.sceneId,
+    table.bearer,
+    paragraphWith(mentionOf('Handout', table.handoutId, 'The front door', { ownerType: 'Scene', ownerId: table.sceneId })),
+    0,
+  )
+  return table
 }
 
 interface ActiveMentionTable extends MentionTable {
@@ -420,6 +482,11 @@ test.describe('Mentions in Scene Keeper notes', () => {
       await page.goto(table.scenePath)
       await expect(page.getByText('Removed: Mr. Knott')).toBeVisible()
       await expect(page.getByRole('link', { name: 'Removed: Mr. Knott' })).toHaveCount(0)
+    })
+
+    await test.step('MEN-UX-20: hovering a Removed chip shows no summary', async () => {
+      await page.getByText('Removed: Mr. Knott').hover()
+      await expect(page.getByTestId('mention-summary')).toHaveCount(0)
     })
   })
 
@@ -756,6 +823,78 @@ test.describe('Mentions in Scene Keeper notes', () => {
       await expect(page.getByRole('listbox', { name: 'Mention suggestions' })).toBeHidden()
       await expect(keeperNotesSectionEditor(page).getByText('Engraving', { exact: true })).toBeVisible()
       await expect(keeperNotesSection(page).getByText('All changes saved')).toBeVisible({ timeout: 15000 })
+    })
+  })
+
+  test('Hovering over a Mention shows its summary', async ({ page, browser }) => {
+    const table = await prepareSummaryTable(page, browser, 'HoverSummary')
+
+    await test.step('MEN-UX-16: hovering the diary Mention shows its holder and description', async () => {
+      await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+      const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+      await expect(chip).toBeVisible()
+      await chip.hover()
+
+      const summary = page.getByTestId('mention-summary')
+      await expect(summary).toBeVisible()
+      await expect(summary).toContainText("Walter Corbitt's diary")
+      await expect(summary).toContainText('Harvey Walters')
+      await expect(summary).toContainText('A leather diary')
+    })
+
+    await test.step('MEN-UX-17: keyboard focus opens the card at once, and Escape closes it without navigating', async () => {
+      const url = page.url()
+      const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+      for (let i = 0; i < 40; i += 1) {
+        if (await chip.evaluate((element) => element === document.activeElement)) {
+          break
+        }
+        await page.keyboard.press('Tab')
+      }
+      await expect(chip).toBeFocused()
+      await expect(page.getByTestId('mention-summary')).toBeVisible()
+
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('mention-summary')).toBeHidden()
+      expect(page.url()).toBe(url)
+    })
+  })
+
+  test('A Handout summary shows its Reveal status', async ({ page, browser }) => {
+    const table = await prepareRevealTable(page, browser, 'RevealSummary')
+
+    await test.step('MEN-UX-19: hovering the handout Mention shows "Revealed to 2 of 3 present"', async () => {
+      await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+      const chip = page.getByRole('link', { name: 'The front door' })
+      await expect(chip).toBeVisible()
+      await chip.hover()
+
+      await expect(page.getByTestId('mention-summary')).toContainText('Revealed to 2 of 3 present')
+    })
+  })
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true })
+
+    test('Tapping a Mention shows its summary with a link to its page', async ({ page, browser }) => {
+      const table = await prepareSummaryTable(page, browser, 'TapSummary')
+
+      await test.step('MEN-UX-18: a tap opens the Popover without navigating or opening a panel', async () => {
+        await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+        const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+        await expect(chip).toBeVisible()
+        const url = page.url()
+        await chip.tap()
+
+        const open = page.getByRole('link', { name: "Open Walter Corbitt's diary" })
+        await expect(open).toBeVisible()
+        expect(page.url()).toBe(url)
+        await expect(page).not.toHaveURL(/panel=/)
+        await expect(page.getByRole('dialog', { name: "Walter Corbitt's diary" })).toHaveCount(0)
+
+        await open.click()
+        await expect(page).toHaveURL(new RegExp(`/campaigns/${table.campaignId}/items/${table.itemId}\\?from=active-scene$`))
+      })
     })
   })
 })
