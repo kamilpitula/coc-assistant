@@ -162,10 +162,12 @@ interface CampaignHandoutOwner {
 }
 
 function campaignHandoutOwners(handouts: MentionTargetsData['handouts']): CampaignHandoutOwner[] {
-  const sceneTitleCounts = new Map<string, number>()
+  const sceneTitleOwnerIds = new Map<string, Set<string>>()
   for (const handout of handouts) {
     if (handout.owner.type === 'Scene') {
-      sceneTitleCounts.set(handout.owner.title, (sceneTitleCounts.get(handout.owner.title) ?? 0) + 1)
+      const ownerIds = sceneTitleOwnerIds.get(handout.owner.title) ?? new Set<string>()
+      ownerIds.add(handout.owner.id)
+      sceneTitleOwnerIds.set(handout.owner.title, ownerIds)
     }
   }
   const seen = new Map<string, CampaignHandoutOwner>()
@@ -174,7 +176,7 @@ function campaignHandoutOwners(handouts: MentionTargetsData['handouts']): Campai
     if (seen.has(key)) {
       continue
     }
-    const ambiguous = handout.owner.type === 'Scene' && (sceneTitleCounts.get(handout.owner.title) ?? 0) > 1
+    const ambiguous = handout.owner.type === 'Scene' && (sceneTitleOwnerIds.get(handout.owner.title)?.size ?? 0) > 1
     const detailOwner = ambiguous && handout.owner.scenarioTitle !== null ? `${handout.owner.title} (${handout.owner.scenarioTitle})` : handout.owner.title
     seen.set(key, {
       ownerType: handout.owner.type,

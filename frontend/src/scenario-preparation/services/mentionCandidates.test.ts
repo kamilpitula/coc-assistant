@@ -218,6 +218,25 @@ describe('campaignMentionCandidates', () => {
     ])
   })
 
+  it('adds no Scenario title when one Scene owner holds two Handouts', () => {
+    const single: MentionTargetsData = {
+      ...targets,
+      nonPlayerEntities: [],
+      items: [],
+      handouts: [
+        { id: 'h1', title: 'Report', kind: 'Text', visibility: 'PlayerFacing', owner: { type: 'Scene', id: 's1', title: 'The Cellar', scenarioTitle: 'The Haunting' } },
+        { id: 'h2', title: 'Ledger', kind: 'Text', visibility: 'PlayerFacing', owner: { type: 'Scene', id: 's1', title: 'The Cellar', scenarioTitle: 'The Haunting' } },
+      ],
+    }
+
+    const rows = campaignMentionCandidates(single, []).filter((row) => row.targetType === 'Handout')
+
+    expect(rows.map((row) => [row.subheading, row.detail])).toEqual([
+      ['Handouts of The Cellar', 'Handout of The Cellar'],
+      ['Handouts of The Cellar', 'Handout of The Cellar'],
+    ])
+  })
+
   it('names an Item holder the Campaign knows, and leaves an unknown holder unnamed', () => {
     const held: MentionTargetsData = {
       investigators: [{ id: 'harvey', name: 'Harvey Walters' }],
