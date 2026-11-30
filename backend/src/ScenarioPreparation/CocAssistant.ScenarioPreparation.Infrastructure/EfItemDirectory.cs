@@ -20,8 +20,8 @@ public class EfItemDirectory : IItemDirectory
             .Where(item => item.CampaignId == campaignId)
             .OrderBy(item => item.Name)
             .ThenBy(item => item.Id)
-            .Select(item => new { item.Id, item.Name, SceneCount = _dbContext.ItemLinks.Count(link => link.ItemId == item.Id) })
+            .Select(item => new { item.Id, item.Name, item.HolderInvestigatorId, SceneCount = _dbContext.ItemLinks.Count(link => link.ItemId == item.Id) })
             .ToListAsync(cancellationToken);
-        return rows.Select(row => new ItemSummary(row.Id, row.Name, row.SceneCount)).ToList();
+        return rows.Select(row => new ItemSummary(row.Id, row.Name, row.SceneCount, row.HolderInvestigatorId)).ToList();
     }
 }

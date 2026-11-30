@@ -10,6 +10,8 @@ Option A (grouped menu and inline chips) plus Option C's "Mention" toolbar butto
 
 Design record: [docs/mentions/issues/01-mention-this-scenes-material.design.md](../../docs/mentions/issues/01-mention-this-scenes-material.design.md).
 
+MEN-002 (2026-11-29): Option C of the MEN-002 pass, a search-gated "Rest of the Campaign" group laid out like This Scene. Not selected: A (the Rest group shown on a bare "@", a long unfiltered list) and B (flat Handouts with the owner in the detail line, which contradicts grouping by owner). No prototype. Design record: [docs/mentions/issues/02-mention-anything-in-the-campaign.design.md](../../docs/mentions/issues/02-mention-anything-in-the-campaign.design.md).
+
 ## 2. Prototype validation
 
 - **Question:** how should the "@" menu be grouped, and how should a Mention and a Removed Mention look in Keeper notes?
@@ -46,8 +48,14 @@ Items
 Handouts
   [icon] The front door          Handout of this Scene
   [icon] Diary page              Handout of Walter Corbitt's diary
-REST OF THE CAMPAIGN             (MEN-002)
-...                              Handouts grouped as "Handouts of {owner title}"
+REST OF THE CAMPAIGN             (MEN-002; only after 1+ typed character)
+Investigators
+  [icon] Lucy Ward               Approved Investigator
+Non-Player Entities / Items      (as above)
+Handouts of The Cellar (Haunting)
+  [icon] Coroner's report        Handout of The Cellar (Haunting)
+Handouts of Walter's ring
+  [icon] Engraving               Handout of Walter's ring
 ```
 
 - **Placement:**
@@ -58,29 +66,38 @@ REST OF THE CAMPAIGN             (MEN-002)
   - A group heading ("This Scene", later "Rest of the Campaign").
   - Then type subheadings in a fixed order: Investigators, Non-Player Entities, Items, Handouts.
   - Rows within a subheading are sorted by name.
+  - Under "Rest of the Campaign" (MEN-002): Investigators, Non-Player Entities, Items, then one "Handouts of {owner}" subheading per owner. Scene owners come first, sorted by Scene title, then Item owners, sorted by Item name.
+  - A Scene title shared by two or more Scene owners in the list gets " ({Scenario title})", as in "Handouts of The Cellar (Haunting)".
+- **Search gate (MEN-002):**
+  - On a bare "@" (including from the toolbar button) only This Scene shows, followed by the muted, non-selectable row "Type to search the rest of the Campaign.". That row is left out when the targets are loaded and Rest would have no rows.
+  - From the first typed character, Rest shows, filtered by the same rule as This Scene.
+  - A Rest subheading with no matching rows is hidden; when nothing in Rest matches, the Rest heading is hidden too.
 - **Rows:** an `aria-hidden` type icon, the name, and a muted detail line. Rows are at least 40px tall.
   - Icons: Investigator `UserRound`, Human NPC `VenetianMask`, Mythos Creature `Skull`, Item `Package`, Handout `FileText`.
   - Detail lines:
-    - Investigator: "Investigator present", or "Approved Investigator" while the Scene is Prepared.
+    - Investigator: "Investigator present", or "Approved Investigator" while the Scene is Prepared. Under Rest: "Approved Investigator".
     - Human NPC or Mythos Creature: the type.
     - Item: "Item", plus ", held by {name}" when held.
-    - Handout: "Handout of this Scene" or "Handout of {Item name}".
-- **One row per target:** a profile linked twice appears once.
+    - Handout: "Handout of this Scene" or "Handout of {Item name}". Under Rest: "Handout of {owner}", so the owner is in the row's own accessible name.
+- **One row per target:** a profile linked twice appears once. A target listed under This Scene never appears again under Rest of the Campaign: on a Prepared Scene, Rest has no Investigators; on an Active or Finished Scene, Rest lists the Approved Investigators who are not present.
 - **Filter:** the text after "@" filters the rows.
   - It holds up to 40 characters and may contain spaces and punctuation.
   - It matches case-insensitively anywhere in the name.
   - Two spaces in a row or a new line close the menu.
 - **Keys:**
-  - ArrowDown and ArrowUp move and wrap; the first row starts highlighted.
+  - ArrowDown and ArrowUp move through This Scene and then Rest, and wrap; the first row starts highlighted.
   - Enter or Tab inserts.
   - Escape closes the menu and leaves "@text" as plain text. The menu does not reopen until a new "@" is typed.
   - A pointer click or tap on a row inserts.
   - Focus stays in the editor throughout.
 - **States:**
-  - Scene with no material: "Nothing in this Scene to mention yet." (MEN-002: "Nothing to mention yet.")
-  - No match: "No matches in this Scene." (MEN-002: "No matches.")
-  - Investigator names loading: the Investigators subheading holds the non-selectable row "Loading Investigators...".
-  - Investigator names failed: the row "Couldn't load Investigators."; the other groups still work.
+  - Bare "@", This Scene empty, Rest not empty or not loaded yet: "Nothing in this Scene to mention yet." plus the hint row.
+  - Bare "@", everything empty and loaded: "Nothing to mention yet."
+  - Typed, This Scene has no match but Rest does: "No matches in this Scene." under This Scene.
+  - Typed, no match anywhere: "No matches." (once).
+  - Loading: the Investigators subheading of This Scene holds the non-selectable row "Loading Investigators..."; when typed, the Rest heading holds "Loading the rest of the Campaign...".
+  - Failed: "Couldn't load Investigators." and, when typed, "Couldn't load the rest of the Campaign."; This Scene's other groups still work.
+  - No retry control (focus stays in the editor); the list loads again the next time the editor opens.
 - **Insert:** "@text" is replaced by the Mention chip and one space, and the caret goes after the space. Autosave follows [scenario-preparation ux](../scenario-preparation/ux.md) section 73.2.
 
 ## 5. How a Mention looks (MEN-001)
@@ -136,11 +153,11 @@ REST OF THE CAMPAIGN             (MEN-002)
 | Key | Copy |
 |---|---|
 | Toolbar button | Mention (icon only; `sr-only` name) |
-| Editing hint | Only you can read these. Changes save as you type. Type @ or select Mention to mention this Scene's material. (MEN-002: "...to mention people and material.") |
+| Editing hint | Only you can read these. Changes save as you type. Type @ or select Mention to mention people and material. |
 | Menu groups | This Scene / Rest of the Campaign |
 | Menu subheadings | Investigators / Non-Player Entities / Items / Handouts / Handouts of {owner} |
-| Row details | Investigator present / Approved Investigator / Human NPC / Mythos Creature / Item / Item, held by {name} / Handout of this Scene / Handout of {Item} |
-| Menu states | Nothing in this Scene to mention yet. / No matches in this Scene. / Loading Investigators... / Couldn't load Investigators. |
+| Row details | Investigator present / Approved Investigator / Human NPC / Mythos Creature / Item / Item, held by {name} / Handout of this Scene / Handout of {Item} / Handout of {owner} |
+| Menu states | Nothing in this Scene to mention yet. / Nothing to mention yet. / No matches in this Scene. / No matches. / Type to search the rest of the Campaign. / Loading Investigators... / Couldn't load Investigators. / Loading the rest of the Campaign... / Couldn't load the rest of the Campaign. |
 | Live region | {n} suggestions / No matches |
 | Removed | Removed: {lastKnownName} |
 | Summary failure | Couldn't load this summary. |
@@ -160,14 +177,14 @@ REST OF THE CAMPAIGN             (MEN-002)
 ## 10. Storybook
 
 - **`mention-chip`:** every type, Removed, and a long wrapping name.
-- **`mention-menu`:** grouped, filtered, empty, no match, Investigators loading, Investigators failed, and 320px.
+- **`mention-menu`:** grouped, filtered, empty, no match, Investigators loading, Investigators failed, and 320px. MEN-002: bare "@" with the hint, typed with Rest, Rest loading, Rest failed, an ambiguous Scene owner, and Rest at 320px.
 - **`rich-text-toolbar`:** with Mention.
 - **`keeper-notes-section`:** reading and editing with Mentions.
 
 ## 11. UX acceptance criteria
 
 - **MEN-UX-1 (001)** Typing "@" at a word start in Scene Keeper notes opens the menu with this Scene's material under "This Scene", subheaded Investigators, Non-Player Entities, Items, and Handouts. An "@" inside a word or inside a web link opens nothing.
-- **MEN-UX-2 (001)** A Prepared Scene offers its Campaign's Approved Investigators. An Active or Finished Scene offers its Investigators present. A Submitted Investigator is never offered.
+- **MEN-UX-2 (001, amended 002)** A Prepared Scene offers its Campaign's Approved Investigators under This Scene. An Active or Finished Scene offers its Investigators present under This Scene and, once the Keeper types, the other Approved Investigators under Rest of the Campaign. A Submitted Investigator is never offered.
 - **MEN-UX-3 (001)** Typing after "@" filters case-insensitively anywhere in the name. "@kno" offers "Mr. Knott".
 - **MEN-UX-4 (001)** Enter, Tab, or a tap inserts a chip with the name and a following space. Escape closes the menu and leaves the typed text.
 - **MEN-UX-5 (001)** The toolbar button Mention inserts "@" and opens the menu. In a web link it is unavailable.
@@ -175,16 +192,19 @@ REST OF THE CAMPAIGN             (MEN-002)
 - **MEN-UX-7 (001)** A deleted target, or one outside this Campaign, shows "Removed: {last known name}" in a dashed chip that is not a link.
 - **MEN-UX-8 (001)** A save is never refused because a target was deleted. The status reaches "All changes saved".
 - **MEN-UX-9 (001)** Backspace after a chip removes it whole.
-- **MEN-UX-10 (002)** "Rest of the Campaign" follows "This Scene", and its Handouts are grouped by owner.
+- **MEN-UX-10 (002)** With at least one typed character, "Rest of the Campaign" follows "This Scene" with the subheadings Investigators, Non-Player Entities, Items, then "Handouts of {owner}": Scene owners before Item owners, each sorted by name. An ambiguous Scene title shows "({Scenario title})".
 - **MEN-UX-11 (003)** Click and modifier click behave as spec Click. A Removed chip is not a link.
 - **MEN-UX-12 (004)** Hover or focus shows the summary for the target type, and Escape closes it. On touch, a tap shows it with "Open {name}".
+- **MEN-UX-13 (002)** A bare "@" shows only This Scene, plus "Type to search the rest of the Campaign.".
+- **MEN-UX-14 (002)** No target appears in both This Scene and Rest of the Campaign.
+- **MEN-UX-15 (002)** While the Campaign list loads or after it fails, This Scene's Non-Player Entities, Items, and Handouts can still be chosen, and the Investigators and Rest areas show the loading or failed row.
 
 ## 12. Accessibility acceptance criteria
 
-- **MEN-A11Y-1** Focus stays in the editor while the menu is open. The editor has `aria-controls`, `aria-expanded`, and `aria-activedescendant` pointing at the highlighted `option` of a `listbox` named "Mention suggestions". Headings are presentational group labels (4.1.2).
+- **MEN-A11Y-1** Focus stays in the editor while the menu is open. The editor has `aria-controls`, `aria-expanded`, and `aria-activedescendant` pointing at the highlighted `option` of a `listbox` named "Mention suggestions". Headings are presentational group labels (4.1.2). Each subheading group's `aria-label` carries its group, as in "This Scene: Items" and "Rest of the Campaign: Items" (MEN-002).
 - **MEN-A11Y-2** The highlighted row shows a background and a 4px left rule, not colour alone (1.4.1, 2.4.7).
 - **MEN-A11Y-3** Rows and the Mention button are at least 24 by 24 CSS px (40 used) (2.5.8).
-- **MEN-A11Y-4** A polite live region announces "{n} suggestions" or "No matches" as the filter changes (4.1.3).
+- **MEN-A11Y-4** A polite live region announces "{n} suggestions" or "No matches" as the filter changes, counting the rows of both groups (4.1.3).
 - **MEN-A11Y-5** The menu conveys type in text, not only by icon. Chip icons are `aria-hidden`. Removed is conveyed by the text "Removed:" (1.1.1, 1.4.1).
 - **MEN-A11Y-6** Chip text and Removed text are at least 4.5:1. The chip border is decorative (1.4.3, 1.4.11).
 - **MEN-A11Y-7** At 320px and 200% zoom the menu fits and chips wrap, without horizontal scrolling (1.4.10).
@@ -195,4 +215,4 @@ REST OF THE CAMPAIGN             (MEN-002)
 
 - **MEN-004:** confirm Radix HoverCard's keyboard and screen-reader exposure. MEN-A11Y-9 fixes the required behavior whatever the library does.
 - **MEN-003:** navigating to a Scene-owned Handout needs its Scenario id, so the resolution entry may need to carry it (see the design record, Notes for later PBIs).
-- **Research gap:** whether Keepers want "@" to search the whole Campaign first during play. MEN-002 ranks this Scene first, by spec.
+- **Research gap:** whether Keepers want "@" to search the whole Campaign first during play. MEN-002 ranks this Scene first, by spec, and gates Rest behind the first typed character; revisit if Keepers ask to browse the whole Campaign on a bare "@".

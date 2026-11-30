@@ -141,8 +141,21 @@ public class ItemServiceTests : IDisposable
         var items = await _builder.CreateItemService(context).ListAsync(_builder.CampaignId, Keeper, CancellationToken.None);
 
         Assert.Equal(
-            [new ItemSummary(key.Id, "The cellar key", 0), new ItemSummary(diary.Id, "Walter Corbitt's diary", 2)],
+            [new ItemSummary(key.Id, "The cellar key", 0, null), new ItemSummary(diary.Id, "Walter Corbitt's diary", 2, null)],
             items);
+    }
+
+    [Fact]
+    public async Task Given_a_held_Item_When_listing_Then_the_holder_is_projected()
+    {
+        var investigatorId = Guid.NewGuid();
+        var item = await _builder.CreateItemAsync(_builder.CampaignId);
+        await _builder.HoldItemAsync(item.Id, investigatorId);
+        using var context = _builder.Fixture.CreateContext();
+
+        var items = await _builder.CreateItemService(context).ListAsync(_builder.CampaignId, Keeper, CancellationToken.None);
+
+        Assert.Equal([new ItemSummary(item.Id, "Walter Corbitt's diary", 0, investigatorId)], items);
     }
 
     [Fact]

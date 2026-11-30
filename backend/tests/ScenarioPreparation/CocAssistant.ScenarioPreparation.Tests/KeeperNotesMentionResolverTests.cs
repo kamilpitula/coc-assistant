@@ -48,7 +48,7 @@ public class KeeperNotesMentionResolverTests
         {
             Calls++;
             IReadOnlyList<ItemSummary> items = campaignId == CampaignId
-                ? [new ItemSummary(DiaryId, "Walter Corbitt's diary", 1)]
+                ? [new ItemSummary(DiaryId, "Walter Corbitt's diary", 1, null)]
                 : [];
             return Task.FromResult(items);
         }
@@ -66,6 +66,9 @@ public class KeeperNotesMentionResolverTests
                 : [];
             return Task.FromResult(handouts);
         }
+
+        public Task<IReadOnlyList<CampaignHandout>> ListForCampaignAsync(Guid campaignId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<CampaignHandout>>([]);
     }
 
     private readonly FakeInvestigatorNames _investigators = new();

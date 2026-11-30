@@ -4,7 +4,7 @@ export type MentionTargetType = 'Investigator' | 'HumanNpc' | 'MythosCreature' |
 /** The owner a Handout Mention names; any other Mention carries no owner. */
 export type MentionOwnerType = 'Scene' | 'Item'
 
-/** One row of this Scene's Mention material (specs/mentions/ux.md section 4.2). */
+/** One row of Mention material: this Scene's or the rest of the Campaign (specs/mentions/ux.md section 4.2). */
 export interface MentionCandidate {
   /** Unique within the menu: the target type and id, with the owner for a Handout. */
   key: string
@@ -15,4 +15,8 @@ export interface MentionCandidate {
   detail: string
   ownerType: MentionOwnerType | null
   ownerId: string | null
+  /** Which group the row renders under, in menu order. */
+  group: 'scene' | 'campaign'
+  /** The subheading within the group, in menu order. */
+  subheading: string
 }

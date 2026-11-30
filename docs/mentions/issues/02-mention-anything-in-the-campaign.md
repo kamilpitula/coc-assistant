@@ -1,6 +1,6 @@
 ---
 id: PBI-MEN-002
-status: todo
+status: done
 blocked_by: [PBI-MEN-001]
 ---
 
@@ -25,13 +25,15 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Suggestion
 - A Player or another Campaign's Keeper gets 404.
 
 ## Verification
-- [ ] The typeahead lists this Scene's material first, then the rest of the Campaign, filtered by the typed name.
-- [ ] A Submitted Investigator is never offered.
-- [ ] `mention-targets` answers 404 to a Player and to another Campaign's Keeper.
-- [ ] Unit and integration tests cover ranking, grouping, and authorization.
-- [ ] Playwright E2E covers the mentions scenarios "This Scene's material is suggested first", "Only Approved Investigators can be mentioned", and "Mention targets are the Keeper's alone".
+- [x] The typeahead lists this Scene's material first, then the rest of the Campaign, filtered by the typed name.
+- [x] A Submitted Investigator is never offered.
+- [x] `mention-targets` answers 404 to a Player and to another Campaign's Keeper.
+- [x] Unit and integration tests cover ranking, grouping, and authorization.
+- [x] Playwright E2E covers the mentions scenarios "This Scene's material is suggested first", "Only Approved Investigators can be mentioned", and "Mention targets are the Keeper's alone".
 
 ## Refinement Protocol
 A change to the candidate set or ranking updates the mentions spec, its ux.md, and tests together.
 
 ## Follow-ups
+- The MEN-001 E2E "Backspace and Delete remove a Mention whole" failed once in a full mentions.spec run (chip-count assertion after caret positioning) and passed on rerun and in later full runs; looks like a timing flake worth watching.
+- The keeper-notes-section story seed writes the mention-targets query key as a literal (keeper-notes-section.stories.tsx) instead of using the `mentionTargetQueryKeys` factory (untaken review note N1).

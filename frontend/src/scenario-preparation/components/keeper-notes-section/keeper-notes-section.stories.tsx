@@ -355,6 +355,12 @@ function MentionsStory({ document, name }: { document: RichTextDocument; name: s
       <StoryProviders
         seed={(client) => {
           client.setQueryData(['campaigns', 'story-campaign', 'members'], storyMembers())
+          client.setQueryData(['campaigns', 'story-campaign', 'mention-targets', 'list'], {
+            investigators: [{ id: 'i1', name: 'Harvey Walters' }],
+            nonPlayerEntities: [],
+            items: [],
+            handouts: [],
+          })
         }}
       >
         <KeeperNotesSection

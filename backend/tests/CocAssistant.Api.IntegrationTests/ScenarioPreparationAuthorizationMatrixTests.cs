@@ -229,6 +229,7 @@ public class ScenarioPreparationAuthorizationMatrixTests : IClassFixture<Identit
             new("POST", campaign + "/mythos-creatures/{mythosCreatureId}/duplicate", NoBody),
             new("DELETE", campaign + "/mythos-creatures/{mythosCreatureId}", NoBody),
             new("GET", campaign + "/items", NoBody),
+            new("GET", campaign + "/mention-targets", NoBody),
             new("POST", campaign + "/items", Json(PreparedScenarioSeed.ItemBody("matrix"))),
             new("GET", item, NoBody),
             new("PUT", item, Json(PreparedScenarioSeed.ItemBody("matrix"))),

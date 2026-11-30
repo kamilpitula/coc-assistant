@@ -34,7 +34,14 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
     - the Items this Scene links;
     - this Scene's Handouts and the Handouts of its linked Items.
   - Second group, the rest of the Campaign: every other Approved Investigator, Non-Player Entity, Item, and Handout. Handouts are grouped by their owning Scene or Item.
-  - Candidates come from one new Keeper-only endpoint, `GET /api/campaigns/{campaignId}/mention-targets`, returning `{investigators, nonPlayerEntities, items, handouts}`. Each Handout carries `{id, title, kind, visibility, owner: {type, id, title}}`. The client ranks this Scene's material first.
+    - It shows only once the Keeper has typed at least one character after "@".
+    - A target in the first group never appears again in the second.
+  - Candidates come from one new Keeper-only endpoint, `GET /api/campaigns/{campaignId}/mention-targets`, returning `{investigators, nonPlayerEntities, items, handouts}`, each list ordered by name or title, then id:
+    - `investigators`: `{id, name}`, Approved Investigators only;
+    - `nonPlayerEntities`: `{id, type, name}`;
+    - `items`: `{id, name, holder: {investigatorId} | null}`;
+    - `handouts`: `{id, title, kind, visibility, owner: {type, id, title, scenarioTitle}}`, where `scenarioTitle` is the owning Scene's Scenario title and null for an Item owner.
+  - The client filters, ranks this Scene's material first, and removes duplicates.
 - **Click:**
   - On the Keeper's Active Scene page, a Mention opens the existing side panel ([ADR 0027](../../docs/adr/0027-side-panels-and-origins-are-url-search-params.md)) when one fits:
     - an Investigator present opens `?panel=clues&investigator=<id>`;
@@ -104,6 +111,7 @@ Scenario: This Scene's material is suggested first
 
 Scenario: Only Approved Investigators can be mentioned
   Given the Campaign has the Approved Investigator "Harvey Walters" and the Submitted Investigator "Lucy Ward"
+  And the Scene is Prepared
   When the Keeper types "@" in Scene Keeper notes
   Then "Harvey Walters" is suggested and "Lucy Ward" is not
 
