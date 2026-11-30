@@ -75,7 +75,7 @@ public class MentionTargetServiceTests
         var targets = await Service().ListAsync(CampaignId, Stranger, CancellationToken.None);
 
         Assert.Null(targets);
-        Assert.Equal(0, _entities.Calls + _items.Calls + _handouts.Calls);
+        Assert.Equal(0, _investigators.Calls + _entities.Calls + _items.Calls + _handouts.Calls);
     }
 
     [Fact]
