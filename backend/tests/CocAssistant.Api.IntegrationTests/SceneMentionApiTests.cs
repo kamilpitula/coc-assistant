@@ -5,6 +5,8 @@ public class SceneMentionApiTests : IClassFixture<IdentityApiFactory>, IAsyncLif
 {
     private const string KeeperOid = "mention-keeper";
     private const string HarveyOid = "mention-harvey";
+    private const string LucyOid = "mention-lucy";
+    private const string CyOid = "mention-cy";
 
     private const string Text = "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"The door creaks open\"}]}]}}";
 
@@ -188,5 +190,70 @@ public class SceneMentionApiTests : IClassFixture<IdentityApiFactory>, IAsyncLif
         using var scene = JsonDocument.Parse(body);
         Assert.Equal(JsonValueKind.Null, scene.RootElement.GetProperty("keeperNotesMentions").EnumerateArray().Single().GetProperty("name").ValueKind);
         Assert.DoesNotContain("Renamed Foreign Idol", body);
+    }
+
+    [Fact]
+    public async Task Given_an_Active_Scene_with_a_Handout_revealed_to_two_of_three_present_When_the_Keeper_reads_the_Scene_Then_the_Handout_Mention_has_revealedToPresentCount_2()
+    {
+        var client = _factory.CreateClient();
+        var campaignId = (await CreateCampaignAsync(client, KeeperOid)).Id;
+        await JoinAsPlayerAsync(client, campaignId, KeeperOid, HarveyOid);
+        await JoinAsPlayerAsync(client, campaignId, KeeperOid, LucyOid);
+        await JoinAsPlayerAsync(client, campaignId, KeeperOid, CyOid);
+        var harveyId = await CreateApprovedAsync(client, campaignId, KeeperOid, HarveyOid, "Harvey Walters");
+        var lucyId = await CreateApprovedAsync(client, campaignId, KeeperOid, LucyOid, "Lucy Ward");
+        var cyId = await CreateApprovedAsync(client, campaignId, KeeperOid, CyOid, "Cy Hart");
+        var scenarioId = await CreateScenarioAsync(client, campaignId, KeeperOid);
+        var sceneId = await CreateSceneAsync(client, campaignId, scenarioId, KeeperOid, "The Corbitt House");
+        var handoutId = await CreateSceneHandoutAsync(client, campaignId, scenarioId, sceneId, KeeperOid, "Diary page");
+
+        var started = await client.SendAsync(BuildRequest(
+            HttpMethod.Post, $"/api/campaigns/{campaignId}/scenes/{sceneId}/start", KeeperOid,
+            new { presentInvestigatorIds = new[] { harveyId, lucyId, cyId }, finishActiveScene = false }));
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+
+        var revealed = await client.SendAsync(BuildRequest(
+            HttpMethod.Post, $"/api/campaigns/{campaignId}/active-scene/reveals", KeeperOid,
+            new { subject = new { type = "Handout", id = handoutId }, investigatorIds = new[] { harveyId, lucyId } }));
+        Assert.Equal(HttpStatusCode.OK, revealed.StatusCode);
+
+        await SaveNotesAsync(client, campaignId, scenarioId, sceneId, KeeperOid, Notes(Mention("Handout", handoutId, "Diary page", "Scene", sceneId)));
+
+        var scene = await GetSceneAsync(client, campaignId, scenarioId, sceneId, KeeperOid);
+        var mention = scene.GetProperty("keeperNotesMentions").EnumerateArray().Single();
+        Assert.Equal("Diary page", mention.GetProperty("name").GetString());
+        Assert.Equal(2, mention.GetProperty("revealedToPresentCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Given_a_Prepared_Scene_When_the_Keeper_reads_the_Scene_Then_the_Handout_Mention_has_no_Reveal_count()
+    {
+        var client = _factory.CreateClient();
+        var campaignId = (await CreateCampaignAsync(client, KeeperOid)).Id;
+        var scenarioId = await CreateScenarioAsync(client, campaignId, KeeperOid);
+        var sceneId = await CreateSceneAsync(client, campaignId, scenarioId, KeeperOid, "The Corbitt House");
+        var handoutId = await CreateSceneHandoutAsync(client, campaignId, scenarioId, sceneId, KeeperOid, "Diary page");
+        await SaveNotesAsync(client, campaignId, scenarioId, sceneId, KeeperOid, Notes(Mention("Handout", handoutId, "Diary page", "Scene", sceneId)));
+
+        var scene = await GetSceneAsync(client, campaignId, scenarioId, sceneId, KeeperOid);
+        var mention = scene.GetProperty("keeperNotesMentions").EnumerateArray().Single();
+        Assert.Equal("Diary page", mention.GetProperty("name").GetString());
+        Assert.Equal(JsonValueKind.Null, mention.GetProperty("revealedToPresentCount").ValueKind);
+    }
+
+    [Fact]
+    public async Task Given_a_Player_When_reading_the_Scene_Then_the_Scene_is_not_found()
+    {
+        var client = _factory.CreateClient();
+        var campaignId = (await CreateCampaignAsync(client, KeeperOid)).Id;
+        await JoinAsPlayerAsync(client, campaignId, KeeperOid, HarveyOid);
+        var scenarioId = await CreateScenarioAsync(client, campaignId, KeeperOid);
+        var sceneId = await CreateSceneAsync(client, campaignId, scenarioId, KeeperOid, "The Corbitt House");
+        var handoutId = await CreateSceneHandoutAsync(client, campaignId, scenarioId, sceneId, KeeperOid, "Diary page");
+        await SaveNotesAsync(client, campaignId, scenarioId, sceneId, KeeperOid, Notes(Mention("Handout", handoutId, "Diary page", "Scene", sceneId)));
+
+        var response = await client.SendAsync(BuildRequest(HttpMethod.Get, ScenesUri(campaignId, scenarioId, $"/{sceneId}"), HarveyOid));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

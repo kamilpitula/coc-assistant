@@ -10,6 +10,8 @@ export interface MentionNameEntry {
   ownerId: string | null
   ownerScenarioId: string | null
   name: string | null
+  /** How many Investigators present a Handout Mention's Reveals reached; non-null only for an eligible Handout Mention. */
+  revealedToPresentCount: number | null
 }
 
 /** The resolved Mention entries by Mention target, or undefined for a Mention the read has no entry for yet. */

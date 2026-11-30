@@ -1,14 +1,14 @@
-import { Link } from '@tanstack/react-router'
 import { CircleSlash, FileText, Package, Skull, UserRound, VenetianMask, type LucideIcon } from 'lucide-react'
-import type { MouseEvent } from 'react'
 
 import type { MentionOwnerType, MentionTargetType } from '@/shared/components/mention-menu/mention-candidate'
+import { LiveMentionChip } from '@/shared/components/mention-chip/live-mention-chip'
 import { useMentionEntry } from '@/shared/components/mention-chip/mention-names-context'
 import { useMentionOpening } from '@/shared/components/mention-chip/mention-opening-context'
-import { isPlainClick, mentionPageOf } from '@/shared/components/mention-chip/mentionPage'
+import { mentionPageOf } from '@/shared/components/mention-chip/mentionPage'
 import { cn } from '@/shared/components/utils'
 
-const TYPE_ICONS: Record<string, LucideIcon> = {
+/** The type icon of each Mention target, shared with the summary card header (specs/mentions/ux.md section 7.3). */
+export const TYPE_ICONS: Record<string, LucideIcon> = {
   Investigator: UserRound,
   HumanNpc: VenetianMask,
   MythosCreature: Skull,
@@ -43,30 +43,10 @@ export function MentionChip({ targetType, targetId, lastKnownName, ownerType = n
     return <MentionChipBody removed={false} targetType={targetType} shownName={entry.name} />
   }
 
-  const openPanel = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainClick(event)) {
-      return
-    }
-    const panel = opening.panelOf?.({ targetType, targetId, ownerType, ownerId }) ?? null
-    if (panel === null || opening.openPanel === undefined) {
-      return
-    }
-    event.preventDefault()
-    opening.openPanel(panel, event.currentTarget)
-  }
-
-  return (
-    <Link
-      {...page}
-      onClick={openPanel}
-      className="cursor-pointer rounded underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-    >
-      <MentionChipBody removed={false} targetType={targetType} shownName={entry.name} />
-    </Link>
-  )
+  return <LiveMentionChip target={{ targetType, targetId, ownerType, ownerId }} shownName={entry.name} page={page} opening={opening} />
 }
 
-function MentionChipBody({ removed, targetType, shownName }: { removed: boolean; targetType: MentionTargetType; shownName: string }) {
+export function MentionChipBody({ removed, targetType, shownName }: { removed: boolean; targetType: MentionTargetType; shownName: string }) {
   const Icon = removed ? CircleSlash : (TYPE_ICONS[targetType] ?? FileText)
 
   return (

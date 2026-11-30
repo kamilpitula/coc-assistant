@@ -261,7 +261,6 @@ export async function addPlayerFacingImageViaApi(
   return ((await response.json()) as { id: string }).id
 }
 
-/** Reveals a Handout of the Active Scene to the Investigators as the Keeper through the API and returns the Reveal id. */
 export async function revealHandoutViaApi(
   request: APIRequestContext,
   keeperBearer: string,
@@ -275,6 +274,21 @@ export async function revealHandoutViaApi(
   })
   await ok(response, 'reveal the Handout')
   return ((await response.json()) as { revealId: string }).revealId
+}
+
+/** Gives the Item to the Investigator as the Keeper through the API. */
+export async function giveItemViaApi(
+  request: APIRequestContext,
+  keeperBearer: string,
+  campaignId: string,
+  itemId: string,
+  investigatorId: string,
+): Promise<void> {
+  const response = await request.post(`${API_ORIGIN}/api/campaigns/${campaignId}/items/${itemId}/give`, {
+    headers: { Authorization: keeperBearer },
+    data: { investigatorId },
+  })
+  await ok(response, 'give the Item')
 }
 
 /** The "Reveal..." button of a Handout or Non-Player Entity on the Keeper's Active Scene page. */

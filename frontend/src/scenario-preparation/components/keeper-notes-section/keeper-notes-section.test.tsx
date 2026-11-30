@@ -1,6 +1,6 @@
 import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef, StrictMode, type ReactNode, type Ref } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -530,7 +530,7 @@ const mentionMaterial = (name: string | null): SceneMentionMaterial => ({
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
-  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name }],
+  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name, revealedToPresentCount: null }],
 })
 
 const mentionTargetsHook = vi.hoisted(() => ({
@@ -539,6 +539,15 @@ const mentionTargetsHook = vi.hoisted(() => ({
 
 vi.mock('@/scenario-preparation/hooks/useMentionTargets', () => ({
   useMentionTargets: () => mentionTargetsHook.value,
+}))
+
+const npcHook = vi.hoisted(() => ({
+  value: { data: undefined as unknown, isPending: false, isError: false },
+}))
+
+vi.mock('@/scenario-preparation/hooks/useNonPlayerEntities', () => ({
+  useHumanNpc: () => npcHook.value,
+  useMythosCreature: () => npcHook.value,
 }))
 
 const sceneMaterialWithLinks = (): SceneMentionMaterial => ({
@@ -714,5 +723,42 @@ describe('KeeperNotesSection mentions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('opens the target summary on keyboard focus in reading with Scene material', () => {
+    npcHook.value = {
+      data: { age: 62, details: { shortDescription: 'The landlord, all smiles.' } },
+      isPending: false,
+      isError: false,
+    }
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    const link = screen.getByRole('link', { name: 'Mr. Knott' })
+    vi.spyOn(link, 'matches').mockImplementation((selector) => selector === ':focus-visible')
+    fireEvent.focus(link)
+
+    expect(screen.getByText('The landlord, all smiles.')).toBeInTheDocument()
+    expect(link.getAttribute('aria-describedby')).not.toBeNull()
+  })
+
+  it('provides no summary without Scene material', () => {
+    setup(undefined, { keeperNotes: notes('Ask Mr. Knott soon.') })
+
+    expect(screen.getByText('Ask Mr. Knott soon.')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows no summary card in the editor', async () => {
+    npcHook.value = {
+      data: { age: 62, details: { shortDescription: 'The landlord, all smiles.' } },
+      isPending: false,
+      isError: false,
+    }
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText('The landlord, all smiles.')).not.toBeInTheDocument()
   })
 })

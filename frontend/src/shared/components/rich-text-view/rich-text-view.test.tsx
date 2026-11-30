@@ -121,7 +121,7 @@ describe('RichTextView', () => {
 
     render(
       <MentionNamesProvider
-        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott' }]}
+        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott', revealedToPresentCount: null }]}
       >
         <RichTextView document={mentionDocument} profile="sceneKeeperNotes" />
       </MentionNamesProvider>,
@@ -155,7 +155,7 @@ describe('RichTextView', () => {
 
     render(
       <MentionNamesProvider
-        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null }]}
+        mentions={[{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null, revealedToPresentCount: null }]}
       >
         <RichTextView document={mentionDocument} profile="sceneKeeperNotes" />
       </MentionNamesProvider>,

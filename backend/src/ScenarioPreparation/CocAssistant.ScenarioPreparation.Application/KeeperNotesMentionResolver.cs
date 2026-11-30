@@ -1,7 +1,7 @@
 namespace CocAssistant.ScenarioPreparation.Application;
 
-/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution). The owning Scenario is set only for a Handout resolved under its stored Scene owner.</summary>
-public sealed record ResolvedKeeperNotesMention(MentionTargetType TargetType, Guid TargetId, MentionOwnerType? OwnerType, Guid? OwnerId, Guid? OwnerScenarioId, string? Name);
+/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution). The owning Scenario is set only for a Handout resolved under its stored Scene owner. The Reveal count is left null here; SceneService.ToDetailAsync applies HandoutRevealCounts to it (PBI-MEN-004 D2).</summary>
+public sealed record ResolvedKeeperNotesMention(MentionTargetType TargetType, Guid TargetId, MentionOwnerType? OwnerType, Guid? OwnerId, Guid? OwnerScenarioId, string? Name, int? RevealedToPresentCount = null);
 
 /// <summary>
 /// Resolves the distinct Mention targets in Keeper notes to their current names for the Scene read
@@ -70,11 +70,11 @@ public class KeeperNotesMentionResolver
                 MentionTargetType.HumanNpc => EntityName(entities, NonPlayerEntityType.HumanNpc, target.TargetId),
                 MentionTargetType.MythosCreature => EntityName(entities, NonPlayerEntityType.MythosCreature, target.TargetId),
                 _ => items.FirstOrDefault(item => item.Id == target.TargetId)?.Name,
-            });
+            }, null);
         }
 
         var (title, scenarioId) = ResolveHandout(target, handouts);
-        return new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, scenarioId, title);
+        return new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, scenarioId, title, null);
     }
 
     private static (string? Title, Guid? ScenarioId) ResolveHandout(MentionTarget target, IReadOnlyList<HandoutIdentity> handouts)

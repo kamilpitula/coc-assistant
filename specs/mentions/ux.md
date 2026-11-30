@@ -139,20 +139,93 @@ Handouts of Walter's ring
 
 ## 7. Hover summary (MEN-004)
 
-- **Where:** only on a live chip in the reading state.
-- **Opening and closing:**
-  - Opens on pointer hover after 300ms, and at once on keyboard focus.
-  - Closes 200ms after the pointer leaves both the chip and the card, on blur, and on Escape (WCAG 1.4.13).
-- **Card:**
-  - A Radix HoverCard with text-only content; nothing inside is focusable.
-  - 18rem wide, at most calc(100vw - 2rem).
-  - The first line is the type icon and the name in semibold, then a `dl` with the facts from spec Hover summary.
-  - Loading: a skeleton for the facts. Failure: "Couldn't load this summary."
-- **Screen readers:** once loaded, the chip's `aria-describedby` points at a visually hidden copy of the facts, so focus announces them. (This assumes Radix HoverCard content is not exposed to assistive technology; to be verified in MEN-004.)
-- **Touch (no hover):**
-  - A tap opens the same content in a Radix Popover, with an "Open {name}" link to the target's page.
-  - A tap outside or Escape closes it. The tap never navigates by itself.
-- **Removed chip:** no card; its text already says everything.
+MEN-004 (2026-11-30): Option A of the MEN-004 pass, one uniform definition list. Not selected: B (a status line, then a stat strip; unlabelled facts in sentences) and C (two sections, "In this Scene" and "About"; the tallest card, and the split blurs for the Item holder). No prototype. Design record: [docs/mentions/issues/04-mention-hover-summaries.design.md](../../docs/mentions/issues/04-mention-hover-summaries.design.md).
+
+### 7.1 Where
+
+- Only on a live chip in the reading state: a chip that is a link (section 6).
+- A Removed chip, an unresolved chip, a chip without a page, and every chip in the editor get no card and fetch nothing.
+
+### 7.2 Opening and closing
+
+- **Pointer hover:** opens after 300ms; closes 200ms after the pointer leaves both the chip and the card, which is hoverable (WCAG 1.4.13).
+- **Keyboard focus (`:focus-visible`):** opens at once. A mouse click or a tap that moves focus does not open it at once.
+- **Closes:** on blur, at once, and on Escape. Escape neither navigates nor opens a panel.
+- **Enter on a focused chip:** unchanged (section 6): the side panel or the page opens, and the card closes as focus moves.
+- **Touch:** a tap with a touch pointer opens the Popover (7.5) and never navigates or opens a side panel by itself. The hover card never opens from touch.
+
+### 7.3 Card
+
+- A Radix HoverCard (`ui/hover-card`), 18rem wide, at most calc(100vw - 2rem), below the chip and flipping above when there is no room.
+- **Header:** the `aria-hidden` type icon (section 4.2 icons) and the shown name in semibold.
+- **Body:** a `dl` grid with muted `dt` and normal `dd`, as on the Character Sheet.
+- Text only: nothing inside is focusable, and it has no links.
+- **Loading:** three Skeleton lines in place of the `dl`.
+- **Failure** (including a target deleted after the notes resolved): "Couldn't load this summary."
+- **Missing value:** an `aria-hidden` em dash and sr-only "not set".
+- **Description:**
+  - Plain text with rich-text formatting and links dropped, paragraphs on new lines, clamped to 3 lines.
+  - Its row is left out when the description is empty.
+- No open or close animation under `prefers-reduced-motion`.
+
+### 7.4 Rows by type, in this order
+
+| Type | dt | dd |
+|---|---|---|
+| Investigator | Player | The Player's name, or "Unknown Player" |
+| | Occupation | The Occupation name, else the custom Occupation name, else not set |
+| | HP / MP / Luck | The Character Sheet's single value ([game rules](../../docs/game-rules/coc7_character_creation_and_development_rules.md) sections 5.3-5.5; see 7.8) |
+| | SAN | "{current} of {maximum}" (game rules section 5.2) |
+| | This Scene | "Present" or "Not present"; no row while the Scene is Prepared |
+| Human NPC | Age | The age |
+| | Player-facing name | The first link's Player-facing name, only when this Scene links it |
+| | Description | The short description |
+| Mythos Creature | Creature Kind | The Creature Kind |
+| | Player-facing name | As for a Human NPC |
+| | Description | The description and sensory cues |
+| Item | Held by | The holder's name, or "No one" |
+| | Played | "Part of a Scene that has been played" or "Not yet"; never "in play" |
+| | Description | The Player-facing description |
+| Handout | Kind | Read-aloud / Text / Image / Document / Map |
+| | Visibility | Player-facing / Keeper-facing |
+| | Handout of | "This Scene", the owning Scene's title, or the owning Item's name |
+| | Reveals | "Revealed to {n} of {m} present" (below) |
+
+**Reveals row:** shown only when all of these hold:
+- the Handout is Player-facing;
+- it belongs to this Scene or to an Item this Scene links;
+- this Scene (the one whose Keeper notes hold the Mention) is Active or Finished.
+
+{n} counts the Investigators present in this Scene whom any Reveal of the Handout in this Scene reached; {m} is the number of Investigators present. Zero reads "Revealed to 0 of {m} present".
+
+### 7.5 Touch Popover
+
+- A Radix Popover (`ui/popover`) with the same header and `dl`, then the link "Open {name}".
+- The link goes to the target's page, with the chip's href (section 6). It never opens a side panel.
+- A tap outside or Escape closes the Popover, and focus returns to the chip.
+- "Open {name}" is at least 24 by 24 CSS px.
+
+### 7.6 Screen readers
+
+- While the card is open and loaded, the chip link's `aria-describedby` points at a visually hidden span beside the link (outside it), reading "{dt}: {dd}." for each row, with "not set" for a missing value. The link's accessible name stays the shown name.
+- While loading or after a failure, there is no description.
+- Radix documents HoverCard as meant for sighted users. This behavior does not depend on what Radix exposes.
+
+### 7.7 Storybook
+
+- **`mention-chip`:**
+  - the card open for every target type (with a stub summary);
+  - loading, failure, and the touch Popover;
+  - Removed with no card.
+- **`mention-summary`:**
+  - every type with full data, and with null values;
+  - an Investigator in a Prepared and in an Active Scene;
+  - a Handout with and without the Reveals row;
+  - 320px.
+
+### 7.8 Game-rule gap
+
+The rules track current and maximum Hit Points and Magic Points separately (game rules sections 5.3, 5.4, and 13), but the app's Character Sheet holds one value each. The summary shows that value; separate tracking is a backlog follow-up.
 
 ## 8. Content
 
@@ -167,6 +240,8 @@ Handouts of Walter's ring
 | Live region | {n} suggestions / No matches |
 | Removed | Removed: {lastKnownName} |
 | Summary failure | Couldn't load this summary. |
+| Summary labels | Player / Occupation / HP / MP / SAN / Luck / This Scene / Age / Creature Kind / Player-facing name / Description / Held by / Played / Kind / Visibility / Handout of / Reveals |
+| Summary values | Unknown Player / Present / Not present / No one / Part of a Scene that has been played / Not yet / This Scene / {current} of {maximum} / Revealed to {n} of {m} present / not set (sr-only) |
 | Touch link | Open {name} |
 
 ## 9. Component mapping
@@ -204,6 +279,11 @@ Handouts of Walter's ring
 - **MEN-UX-13 (002)** A bare "@" shows only This Scene, plus "Type to search the rest of the Campaign.".
 - **MEN-UX-14 (002)** No target appears in both This Scene and Rest of the Campaign.
 - **MEN-UX-15 (002)** While the Campaign list loads or after it fails, This Scene's Non-Player Entities, Items, and Handouts can still be chosen, and the Investigators and Rest areas show the loading or failed row.
+- **MEN-UX-16 (004)** Each target type shows the rows of section 7.4 in that order. A missing value shows "not set"; an empty description has no row.
+- **MEN-UX-17 (004)** Hover opens the card after 300ms and keyboard focus at once; a mouse click does not open it at once. Escape and blur close it, and Escape neither navigates nor opens a panel. Enter still behaves as MEN-UX-11.
+- **MEN-UX-18 (004)** A tap opens the Popover without navigating or opening a panel. "Open {name}" opens the target's page.
+- **MEN-UX-19 (004)** On an Active or Finished Scene, a Player-facing Handout of this Scene or of a linked Item shows "Revealed to {n} of {m} present"; otherwise there is no Reveals row.
+- **MEN-UX-20 (004)** Removed, unresolved, and editor chips show no card and fetch nothing.
 
 ## 12. Accessibility acceptance criteria
 
@@ -216,9 +296,12 @@ Handouts of Walter's ring
 - **MEN-A11Y-7** At 320px and 200% zoom the menu fits and chips wrap, without horizontal scrolling (1.4.10).
 - **MEN-A11Y-8 (003)** A live chip is a link whose accessible name is the shown name, with a visible focus ring (2.4.4, 2.4.7).
 - **MEN-A11Y-9 (004)** The summary meets 1.4.13: dismissible with Escape, hoverable, and persistent. Its facts reach screen readers on focus and are never the only route to information that is not also on the target's page.
+- **MEN-A11Y-10 (004)** Once loaded, focus announces the facts through `aria-describedby`. The link's accessible name stays the shown name, and the card holds nothing focusable (4.1.2, 1.4.13).
+- **MEN-A11Y-11 (004)** The touch Popover closes on Escape or a tap outside and returns focus to the chip. "Open {name}" is at least 24 by 24 CSS px (2.4.3, 2.5.8).
+- **MEN-A11Y-12 (004)** The card fits at 320px and 200% zoom without horizontal scrolling and does not animate under reduced motion (1.4.10, 2.3.3).
 
 ## 13. Open decisions and research gaps
 
-- **MEN-004:** confirm Radix HoverCard's keyboard and screen-reader exposure. MEN-A11Y-9 fixes the required behavior whatever the library does.
+- **MEN-004 (closed):** Radix HoverCard's screen-reader exposure is not relied on: the chip's `aria-describedby` copy carries the facts, and focus opening is controlled by the chip (section 7.6; [MEN-004 design record](../../docs/mentions/issues/04-mention-hover-summaries.design.md)).
 - **MEN-003 (closed):** the resolution entry carries `ownerScenarioId` for a Scene-owned Handout ([MEN-003 design record](../../docs/mentions/issues/03-open-a-mention.design.md), D1).
 - **Research gap:** whether Keepers want "@" to search the whole Campaign first during play. MEN-002 ranks this Scene first, by spec, and gates Rest behind the first typed character; revisit if Keepers ask to browse the whole Campaign on a bare "@".

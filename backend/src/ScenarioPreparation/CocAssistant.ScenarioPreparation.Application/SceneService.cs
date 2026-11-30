@@ -239,8 +239,12 @@ public class SceneService
             ? []
             : await _items.ListLinkedForSceneAsync(scene.CampaignId, scene.Id, cancellationToken);
         var mentions = await _mentions.ResolveAsync(scene.CampaignId, scene.KeeperNotes, cancellationToken);
-        return ToDetail(scene, NonPlayerEntityLinkViews.Create(scene.NonPlayerEntityLinks, entities), ItemLinkViews.Create(scene.ItemLinks, items), mentions);
+        return ToDetail(scene, NonPlayerEntityLinkViews.Create(scene.NonPlayerEntityLinks, entities), ItemLinkViews.Create(scene.ItemLinks, items), WithRevealCounts(scene, items, mentions));
     }
+
+    // A Handout Mention's Reveal count comes from the loaded Scene and its linked Items; no extra query (PBI-MEN-004 D2).
+    private static IReadOnlyList<ResolvedKeeperNotesMention> WithRevealCounts(Scene scene, IReadOnlyList<Item> items, IReadOnlyList<ResolvedKeeperNotesMention> mentions) =>
+        mentions.Select(mention => mention with { RevealedToPresentCount = HandoutRevealCounts.ForMention(scene, items, mention) }).ToList();
 
     private static SceneDetailView ToDetail(
         Scene scene,

@@ -5,8 +5,13 @@ import type { Item, ItemInPlayReason } from '@/scenario-preparation/types/Item'
  * played"), or an Investigator holds it. Null when it is in neither case. "In play" is a design and code term only; the UI never
  * says it (design record PBI-SP-008, D5; specs/scenario-preparation/ux.md section 59).
  */
+/** Whether a Scene that links the Item has been played: it is Active or Finished. */
+export function hasBeenPlayed(item: Pick<Item, 'scenes'>): boolean {
+  return item.scenes.some((scene) => scene.status !== 'Prepared')
+}
+
 export function itemInPlayReason(item: Pick<Item, 'scenes'> & { holder: object | null }): ItemInPlayReason | null {
-  if (item.scenes.some((scene) => scene.status !== 'Prepared')) {
+  if (hasBeenPlayed(item)) {
     return 'played'
   }
   return item.holder === null ? null : 'held'

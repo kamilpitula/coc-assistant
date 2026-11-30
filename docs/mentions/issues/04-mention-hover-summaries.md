@@ -1,6 +1,6 @@
 ---
 id: PBI-MEN-004
-status: todo
+status: done
 blocked_by: [PBI-MEN-001]
 ---
 
@@ -25,13 +25,15 @@ Read: [mentions spec](../../../specs/mentions/spec.md), Architecture (Hover summ
 - Reveal status counts only the Investigators present.
 
 ## Verification
-- [ ] Hover, keyboard focus, and tap each open the summary; Escape closes it.
-- [ ] Each target type shows the fields the spec lists.
-- [ ] Unit tests cover each summary and the removed state.
-- [ ] Storybook stories cover each target type.
-- [ ] Playwright E2E covers the mentions scenarios "Hovering over a Mention shows its summary" and "A Handout summary shows its Reveal status".
+- [x] Hover, keyboard focus, and tap each open the summary; Escape closes it.
+- [x] Each target type shows the fields the spec lists.
+- [x] Unit tests cover each summary and the removed state.
+- [x] Storybook stories cover each target type.
+- [x] Playwright E2E covers the mentions scenarios "Hovering over a Mention shows its summary" and "A Handout summary shows its Reveal status".
 
 ## Refinement Protocol
 A change to summary content updates the mentions spec, its ux.md, and tests together.
 
 ## Follow-ups
+
+- Track current and maximum Hit Points and Magic Points on the Character Sheet (game rules sections 5.3, 5.4, 13); hover summaries show the single value until then.

@@ -7,6 +7,7 @@ import {
   activeScenePath,
   closeTable,
   finishActiveSceneViaApi,
+  giveItemViaApi,
   HARVEY,
   LUCY,
   pageStatus,
@@ -44,14 +45,6 @@ const KEEPER_CLUES = (campaignId: string, investigatorId: string): string => `/c
 
 async function startCorbitt(page: Page, table: Table, present: string[]): Promise<void> {
   await startSceneViaApi(page.request, table.keeperBearer, table.prepared.campaignId, table.prepared.sceneId, present)
-}
-
-async function giveViaApi(page: Page, campaignId: string, itemId: string, bearer: string, investigatorId: string): Promise<void> {
-  const response = await page.request.post(`${API_ORIGIN}/api/campaigns/${campaignId}/items/${itemId}/give`, {
-    headers: { Authorization: bearer },
-    data: { investigatorId },
-  })
-  expect(response.status(), 'POST give').toBe(200)
 }
 
 function giveButton(page: Page): Locator {
@@ -136,7 +129,7 @@ test.describe('Giving and taking back Items', () => {
     const table = await setUpTable(page, browser, 'TakeBack')
     const { campaignId, itemId } = table.prepared
     await startCorbitt(page, table, [table.harveyId, table.lucyId])
-    await giveViaApi(page, campaignId, itemId, table.keeperBearer, table.harveyId)
+    await giveItemViaApi(page.request, table.keeperBearer, campaignId, itemId, table.harveyId)
 
     try {
       await table.harvey.page.goto(activeScenePath(campaignId))
@@ -168,7 +161,7 @@ test.describe('Giving and taking back Items', () => {
     const table = await setUpTable(page, browser, 'MoveItem')
     const { campaignId, itemId } = table.prepared
     await startCorbitt(page, table, [table.harveyId, table.lucyId])
-    await giveViaApi(page, campaignId, itemId, table.keeperBearer, table.harveyId)
+    await giveItemViaApi(page.request, table.keeperBearer, campaignId, itemId, table.harveyId)
 
     try {
       await table.harvey.page.goto(activeScenePath(campaignId))
@@ -204,7 +197,7 @@ test.describe('Giving and taking back Items', () => {
     const table = await setUpTable(page, browser, 'TakeBackNoScene')
     const { campaignId, itemId } = table.prepared
     await startCorbitt(page, table, [table.harveyId, table.lucyId])
-    await giveViaApi(page, campaignId, itemId, table.keeperBearer, table.harveyId)
+    await giveItemViaApi(page.request, table.keeperBearer, campaignId, itemId, table.harveyId)
     await finishActiveSceneViaApi(page.request, table.keeperBearer, campaignId)
 
     try {
@@ -289,7 +282,7 @@ test.describe('Giving and taking back Items', () => {
     const table = await setUpTable(page, browser, 'HeldDelete')
     const { campaignId, itemId } = table.prepared
     await startCorbitt(page, table, [table.harveyId, table.lucyId])
-    await giveViaApi(page, campaignId, itemId, table.keeperBearer, table.harveyId)
+    await giveItemViaApi(page.request, table.keeperBearer, campaignId, itemId, table.harveyId)
 
     try {
       await test.step("The Item page's Delete dialog says an Investigator holds it, and Delete is disabled", async () => {

@@ -22,7 +22,7 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
     - for a Handout only, `ownerType` (`Scene` or `Item`) and `ownerId`.
   - It is a leaf, allowed wherever text is allowed except inside a link.
 - **Save:** the Keeper notes endpoint ([scenario-preparation spec](../scenario-preparation/spec.md), Scene API) checks each Mention's shape only: the target type, the ids, the last known name, and the Handout owner fields. It never checks that the target exists, so a target deleted in another tab never blocks a save.
-- **Resolution:** `GET .../scenarios/{scenarioId}/scenes/{sceneId}` returns `keeperNotesMentions`, one entry per distinct target in the Keeper notes, as `{targetType, targetId, ownerType?, ownerId?, ownerScenarioId?, name}`. `ownerScenarioId` is the owning Scenario of a Handout Mention resolved under its stored Scene owner, and null otherwise.
+- **Resolution:** `GET .../scenarios/{scenarioId}/scenes/{sceneId}` returns `keeperNotesMentions`, one entry per distinct target in the Keeper notes, as `{targetType, targetId, ownerType?, ownerId?, ownerScenarioId?, name, revealedToPresentCount}`. `ownerScenarioId` is the owning Scenario of a Handout Mention resolved under its stored Scene owner, and null otherwise. `revealedToPresentCount` is the number of distinct Investigators present whom any Reveal of this Scene reached for this Handout; it is non-null only when the target is a Handout resolved under its stored owner, the owner is this Scene or an Item this Scene links, the Handout is Player-facing, and this Scene is Active or Finished. Otherwise it is null.
   - `name` is the target's current name when the target exists in this Campaign.
   - `name` is null when the target is missing or belongs to another Campaign. The UI then shows "Removed: <lastKnownName>".
   - Resolution is scoped to the Scene's Campaign, so no name from another Campaign is ever returned.
@@ -60,8 +60,8 @@ During play the Keeper writes Scene Keeper notes that refer to the people and ma
   - Investigator: name, Player, Occupation, and current Hit Points, Sanity, Magic Points, and Luck from the Character Sheet, plus whether the Investigator is present in this Scene;
   - Human NPC: name, age, and the first lines of its short description, plus the Player-facing name of its link when this Scene links it;
   - Mythos Creature: name, Creature Kind, and the first lines of its description, plus the Player-facing name of its link when this Scene links it;
-  - Item: name, holder (or "No one"), the first lines of its Player-facing description, and whether it is in play;
-  - Handout: title, kind, Player-facing or Keeper-facing, its owner, and, for a Player-facing Handout of an Active or Finished Scene, how many Investigators present it reached ("Revealed to 2 of 3 present");
+  - Item: name, holder (or "No one"), the first lines of its Player-facing description, and whether it is part of a Scene that has been played;
+  - Handout: title, kind, Player-facing or Keeper-facing, its owner, and, for a Player-facing Handout of this Scene (the Scene whose Keeper notes hold the Mention) or of an Item this Scene links, while this Scene is Active or Finished, how many Investigators present it reached ("Revealed to 2 of 3 present");
   - Removed target: "Removed: <lastKnownName>".
 - **UX specification:** [ux.md](ux.md), written by the UX designer skill before implementation. It covers the "@" typeahead, the hover summary and touch fallback, and the Removed state. Selected option and prototype verdict: [ux.md](ux.md) sections 1-2.
 - **Dependencies:**

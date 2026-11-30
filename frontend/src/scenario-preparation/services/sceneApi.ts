@@ -62,6 +62,7 @@ export const keeperNotesMentionSchema = z.strictObject({
   ownerId: z.string().nullable(),
   ownerScenarioId: z.string().nullable(),
   name: z.string().nullable(),
+  revealedToPresentCount: z.number().nullable(),
 })
 
 const sceneSchema = sceneSummarySchema.extend({
