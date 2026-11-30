@@ -86,6 +86,7 @@ Arkham Nights
 - **Live:** the panel body refetches on the same topics as its full page, silently.
 - **Refinements (PBI-NAV-002, [design record](../../docs/navigation/issues/02-side-panel-and-origin-back-links.design.md)):**
   - **Entry points:** a control that opens a panel is a button with `aria-haspopup="dialog"`, not a link. The Clues entry points keep the accessible name "{name}'s Clues" ([scene-play ux](../scene-play/ux.md) section 21.3).
+    - Exception: a Mention chip is a link to its target's page that opens the side panel on a plain click ([mentions ux](../mentions/ux.md) section 6), so a modifier or middle click still opens the page in a new tab.
   - **Title while not ready:** the panel `h2` shows the kind label ("Clues", "Handout", ...) until the subject's title is known, and in the error and not-found states. It is the same element, so focus stays on it.
   - **Invalid params:** an unknown `panel` value or a missing id opens no panel, silently, like an unknown `from`.
   - **Player without an Approved Investigator:** the `clues` panel shows "We couldn't find that." The Clues page keeps "No Clues to show".

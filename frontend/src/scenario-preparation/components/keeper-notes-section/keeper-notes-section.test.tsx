@@ -11,6 +11,8 @@ import type { RichTextDocument } from '@/shared/types/RichText'
 
 import { KeeperNotesSection, type KeeperNotesSectionHandle, type SceneMentionMaterial } from './keeper-notes-section'
 
+vi.mock('@tanstack/react-router', async () => (await import('@/shared/test-support/routerMock')).routerMock)
+
 // specs/scenario-preparation/ux.md section 73; SP-UX-110 to SP-UX-115 and SP-A11Y-61 to SP-A11Y-66.
 
 const api = vi.hoisted(() => ({ saveKeeperNotes: vi.fn() }))
@@ -528,7 +530,7 @@ const mentionMaterial = (name: string | null): SceneMentionMaterial => ({
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
-  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name }],
+  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name }],
 })
 
 const mentionTargetsHook = vi.hoisted(() => ({
@@ -678,5 +680,39 @@ describe('KeeperNotesSection mentions', () => {
     expect(screen.getByText('No matches in this Scene.')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Rest of the Campaign: Investigators' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Lucy Ward, Approved Investigator' })).toBeVisible()
+  })
+
+  it('opens the panel from mentionPanels on a plain click in reading', () => {
+    const panel = { type: 'item', itemId: 'k1' } as const
+    const panelOf = vi.fn().mockReturnValue(panel)
+    const openPanel = vi.fn()
+    setup(undefined, {
+      keeperNotes: mentionNotes('Old name'),
+      mentionMaterial: mentionMaterial('Mr. Knott'),
+      mentionPanels: { panelOf, openPanel },
+    })
+
+    const link = screen.getByRole('link', { name: 'Mr. Knott' })
+    expect(link.getAttribute('href')).toBe('/campaigns/c1/human-npcs/n1?from=active-scene')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    link.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(panelOf).toHaveBeenCalledWith({ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null })
+    expect(openPanel).toHaveBeenCalledWith(panel, link)
+  })
+
+  it('links chips to their pages without an origin when the host passes no mentionPanels', () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    expect(screen.getByRole('link', { name: 'Mr. Knott' }).getAttribute('href')).toBe('/campaigns/c1/human-npcs/n1')
+  })
+
+  it('shows no links while editing', async () => {
+    setup(undefined, { keeperNotes: mentionNotes('Old name'), mentionMaterial: mentionMaterial('Mr. Knott') })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Keeper notes' }))
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

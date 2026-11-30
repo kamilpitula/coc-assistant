@@ -37,7 +37,7 @@ const link = {
 }
 const itemLink = { id: 'i1', item: { id: 'k1', name: "Walter Corbitt's diary", holder: null, handouts: [] } }
 const handoutSummary = { id: 'h1', kind: 'ReadAloud', visibility: 'PlayerFacing', title: 'The front door' }
-const mention = { targetType: 'HumanNpc', targetId: '11111111-1111-1111-1111-111111111111', ownerType: null, ownerId: null, name: 'Mr. Knott' }
+const mention = { targetType: 'HumanNpc', targetId: '11111111-1111-1111-1111-111111111111', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott' }
 const detail = {
   ...summary,
   location: 'Arkham',

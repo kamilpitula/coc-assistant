@@ -33,6 +33,8 @@ export interface KeeperNotesMention {
   targetId: string
   ownerType: 'Scene' | 'Item' | null
   ownerId: string | null
+  /** The owning Scenario of a Scene-owned Handout Mention, resolved on the Scene read; null otherwise. */
+  ownerScenarioId: string | null
   name: string | null
 }
 

@@ -107,7 +107,9 @@ public class SceneMentionApiTests : IClassFixture<IdentityApiFactory>, IAsyncLif
         var handout = mentions.Single(mention => mention.GetProperty("targetType").GetString() == "Handout");
         Assert.Equal("Scene", handout.GetProperty("ownerType").GetString());
         Assert.Equal(sceneId, handout.GetProperty("ownerId").GetGuid());
+        Assert.Equal(scenarioId, handout.GetProperty("ownerScenarioId").GetGuid());
         Assert.Equal(JsonValueKind.Null, mentions[0].GetProperty("ownerType").ValueKind);
+        Assert.Equal(JsonValueKind.Null, mentions[0].GetProperty("ownerScenarioId").ValueKind);
     }
 
     [Fact]
@@ -144,6 +146,25 @@ public class SceneMentionApiTests : IClassFixture<IdentityApiFactory>, IAsyncLif
         var mention = scene.GetProperty("keeperNotesMentions").EnumerateArray().Single();
         Assert.Equal(JsonValueKind.Null, mention.GetProperty("name").ValueKind);
         Assert.Contains("Mr. Knott", scene.GetProperty("keeperNotes").GetRawText());
+    }
+
+    [Fact]
+    public async Task Given_a_mention_of_another_campaigns_handout_When_read_Then_the_name_and_scenario_are_null()
+    {
+        var client = _factory.CreateClient();
+        var campaignId = (await CreateCampaignAsync(client, KeeperOid)).Id;
+        var otherCampaignId = (await CreateCampaignAsync(client, KeeperOid + "-b")).Id;
+        var otherScenarioId = await CreateScenarioAsync(client, otherCampaignId, KeeperOid + "-b");
+        var otherSceneId = await CreateSceneAsync(client, otherCampaignId, otherScenarioId, KeeperOid + "-b", "The Cellar");
+        var foreignId = await CreateSceneHandoutAsync(client, otherCampaignId, otherScenarioId, otherSceneId, KeeperOid + "-b", "Coroner's report");
+        var scenarioId = await CreateScenarioAsync(client, campaignId, KeeperOid);
+        var sceneId = await CreateSceneAsync(client, campaignId, scenarioId, KeeperOid, "The Corbitt House");
+        await SaveNotesAsync(client, campaignId, scenarioId, sceneId, KeeperOid, Notes(Mention("Handout", foreignId, "Coroner's report", "Scene", otherSceneId)));
+
+        var scene = await GetSceneAsync(client, campaignId, scenarioId, sceneId, KeeperOid);
+        var mention = scene.GetProperty("keeperNotesMentions").EnumerateArray().Single();
+        Assert.Equal(JsonValueKind.Null, mention.GetProperty("name").ValueKind);
+        Assert.Equal(JsonValueKind.Null, mention.GetProperty("ownerScenarioId").ValueKind);
     }
 
     [Fact]

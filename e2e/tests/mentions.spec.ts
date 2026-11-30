@@ -1,15 +1,15 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 
 import { newAccount, signIn, signInNewContext } from '../fixtures/auth'
 import { createCampaignViaUi, issueInviteViaUi } from '../fixtures/campaigns'
 import { API_ORIGIN, joinAsNewPlayer, openAndCaptureBearer } from '../fixtures/investigators'
 import { itemLinksApiUrl, itemsApiUrl } from '../fixtures/items'
-import { humanNpcsApiUrl } from '../fixtures/non-player-entities'
+import { humanNpcsApiUrl, mythosCreaturesApiUrl } from '../fixtures/non-player-entities'
 import { linksApiUrl } from '../fixtures/scene-links'
 import { handoutsApiUrl, textDocument } from '../fixtures/scene-handouts'
 import { scenariosApiUrl } from '../fixtures/scenarios'
 import { keeperNotesSection, keeperNotesSectionEditor, scenesApiUrl } from '../fixtures/scenes'
-import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, startSceneViaApi } from '../fixtures/scene-play'
+import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, playSceneViaApi, startSceneViaApi } from '../fixtures/scene-play'
 
 /**
  * Traces to specs/mentions/spec.md Scenarios and to specs/mentions/ux.md (PBI-MEN-001):
@@ -26,6 +26,10 @@ import { createApprovedInvestigatorViaApi, createSubmittedInvestigatorViaApi, st
  * - "Only Approved Investigators can be mentioned" (MEN-UX-2)
  * - "Mention targets are the Keeper's alone"
  * - a Rest Handout grouped by owner (MEN-UX-10)
+ * And to PBI-MEN-003:
+ * - "Clicking a Mention on the Active Scene opens its side panel" (MEN-UX-11, MEN-A11Y-8)
+ * - "Clicking a Mention of unlinked material opens its page" (MEN-UX-11)
+ * - "A modifier click and a middle-click open the page in a new tab" (MEN-UX-11)
  * Exceptions: none.
  */
 
@@ -129,6 +133,33 @@ async function openNotesEditor(page: Page, scenePath: string): Promise<void> {
   await page.goto(scenePath)
   await page.getByRole('button', { name: 'Edit Keeper notes' }).click()
   await expect(keeperNotesSectionEditor(page)).toBeFocused()
+}
+
+interface ActiveMentionTable extends MentionTable {
+  ghoulId: string
+}
+
+/** An Active Scene linking "Walter Corbitt's diary", with Keeper notes mentioning it and the unlinked Mythos Creature "Ghoul". */
+async function prepareActiveMentionTable(page: Page, browser: Browser, label: string): Promise<ActiveMentionTable> {
+  const table = await prepareMentionTable(page, label)
+  const ghoulId = await postJson(page.request, mythosCreaturesApiUrl(API_ORIGIN, table.campaignId), table.bearer, { name: 'Ghoul' })
+  await saveNotesViaApi(
+    page.request,
+    table.campaignId,
+    table.scenarioId,
+    table.sceneId,
+    table.bearer,
+    paragraphWith(
+      { type: 'text', version: 1, text: 'Read ' },
+      mentionOf('Item', table.itemId, "Walter Corbitt's diary"),
+      { type: 'text', version: 1, text: ' while the ' },
+      mentionOf('MythosCreature', ghoulId, 'Ghoul'),
+      { type: 'text', version: 1, text: ' watches.' },
+    ),
+    0,
+  )
+  await playSceneViaApi(page, browser, table.bearer, table.campaignId, table.sceneId, 'Active')
+  return { ...table, ghoulId }
 }
 
 test.describe('Mentions in Scene Keeper notes', () => {
@@ -629,6 +660,70 @@ test.describe('Mentions in Scene Keeper notes', () => {
 
     await player.context.close()
     await other.context.close()
+  })
+
+  test('Clicking a Mention on the Active Scene opens its side panel', async ({ page, browser }) => {
+    const table = await prepareActiveMentionTable(page, browser, 'MentionPanel')
+
+    await test.step("MEN-UX-11: clicking the linked Item's Mention opens its side panel and Run stays open", async () => {
+      await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+      const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+      await expect(chip).toBeVisible()
+      await chip.click()
+
+      const panel = page.getByRole('dialog', { name: "Walter Corbitt's diary" })
+      await expect(panel).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/campaigns/${table.campaignId}/active-scene\\?panel=item&item=${table.itemId}$`))
+      await expect(page.getByRole('heading', { name: 'Keeper notes' })).toBeVisible()
+    })
+
+    await test.step('MEN-A11Y-8: closing the panel returns focus to the chip', async () => {
+      const panel = page.getByRole('dialog', { name: "Walter Corbitt's diary" })
+      await panel.getByRole('button', { name: 'Close' }).click()
+      await expect(panel).toBeHidden()
+      await expect(page.getByRole('link', { name: "Walter Corbitt's diary" })).toBeFocused()
+    })
+  })
+
+  test('Clicking a Mention of unlinked material opens its page', async ({ page, browser }) => {
+    const table = await prepareActiveMentionTable(page, browser, 'MentionPage')
+
+    await test.step('MEN-UX-11: clicking the Ghoul Mention opens the Monster Profile page', async () => {
+      await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+      await page.getByRole('link', { name: 'Ghoul' }).click()
+
+      await expect(page).toHaveURL(new RegExp(`/campaigns/${table.campaignId}/mythos-creatures/${table.ghoulId}\\?from=active-scene$`))
+      await expect(page.getByRole('heading', { level: 1, name: 'Ghoul' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Back to The Corbitt House' })).toBeVisible()
+    })
+  })
+
+  test('A modifier click and a middle-click open the page in a new tab', async ({ page, browser }) => {
+    const table = await prepareActiveMentionTable(page, browser, 'MentionTab')
+    const itemPage = new RegExp(`/campaigns/${table.campaignId}/items/${table.itemId}\\?from=active-scene$`)
+
+    await test.step("MEN-UX-11: Ctrl/Cmd+click opens the Item page in a new tab without a panel", async () => {
+      await page.goto(`/campaigns/${table.campaignId}/active-scene`)
+      const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+      await expect(chip).toBeVisible()
+
+      const [tab] = await Promise.all([
+        page.context().waitForEvent('page'),
+        chip.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }),
+      ])
+      // A new tab never inherits the harness's sessionStorage sign-in, so only its URL is asserted here.
+      await expect(tab).toHaveURL(itemPage)
+      await expect(page).not.toHaveURL(/panel=/)
+      await tab.close()
+    })
+
+    await test.step('MEN-UX-11: middle-click opens the Item page in a new tab without a panel', async () => {
+      const chip = page.getByRole('link', { name: "Walter Corbitt's diary" })
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), chip.click({ button: 'middle' })])
+      await expect(tab).toHaveURL(itemPage)
+      await expect(page).not.toHaveURL(/panel=/)
+      await tab.close()
+    })
   })
 
   test('A Rest Handout is grouped by its owner and inserts a chip', async ({ page }) => {

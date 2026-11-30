@@ -6,11 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClosingRollCounts } from '@/roll-requests/services/waitingRollCount'
 import { KeeperNotesFlushProvider } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-provider'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
+import { SidePanelScopeProvider } from '@/shared/components/side-panel/side-panel-scope'
 
 import { RunView } from './run-view'
 
 // specs/scene-play/ux.md sections 21.3 and 21.10; SPL-UX-40, SPL-UX-50; specs/roll-requests/ux.md section 2, RR-UX-1.
-const { notesProps, presentProps, wallProps, formProps, waitingProps, mockUseScene, mockUseCampaign } = vi.hoisted(() => ({
+const { notesProps, presentProps, wallProps, formProps, waitingProps, mockUseScene, mockUseCampaign, mockOpen } = vi.hoisted(() => ({
   notesProps: { current: null as null | Record<string, unknown> },
   presentProps: { current: null as null | Record<string, unknown> },
   wallProps: { current: null as null | Record<string, unknown> },
@@ -18,11 +19,13 @@ const { notesProps, presentProps, wallProps, formProps, waitingProps, mockUseSce
   waitingProps: { current: null as null | Record<string, unknown> },
   mockUseScene: vi.fn(),
   mockUseCampaign: vi.fn(),
+  mockOpen: vi.fn(),
 }))
 
 vi.mock('@tanstack/react-router', async () => (await import('@/shared/test-support/routerMock')).routerMock)
 vi.mock('@/scenario-preparation/hooks/useScenes', () => ({ useScene: mockUseScene }))
 vi.mock('@/campaign-play/hooks/useCampaign', () => ({ useCampaign: mockUseCampaign }))
+vi.mock('@/shared/hooks/useSidePanel', () => ({ useSidePanel: () => ({ panel: null, open: mockOpen, close: vi.fn() }) }))
 vi.mock('@/scenario-preparation/components/keeper-notes-section/keeper-notes-section', () => ({
   KeeperNotesSection: (props: Record<string, unknown>) => {
     notesProps.current = props
@@ -95,7 +98,9 @@ function renderRun(callbacks: {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <KeeperNotesFlushProvider campaignId="c1">{children}</KeeperNotesFlushProvider>
+      <KeeperNotesFlushProvider campaignId="c1">
+        <SidePanelScopeProvider>{children}</SidePanelScopeProvider>
+      </KeeperNotesFlushProvider>
     </QueryClientProvider>
   )
   return render(
@@ -169,6 +174,37 @@ describe('RunView', () => {
     })
     expect(notesProps.current?.sectionRef).toBeDefined()
     expect(notesProps.current?.onLeave).toEqual(expect.any(Function))
+  })
+
+  // specs/mentions/spec.md, Click (PBI-MEN-003): a Mention of linked material opens its side panel; Run stays open.
+  it('passes mentionPanels that open a linked Item Mention in the side panel without leaving Run', () => {
+    mockUseScene.mockReturnValue({
+      data: {
+        keeperNotes: null,
+        notesVersion: 3,
+        status: 'Active',
+        investigatorsPresent: [],
+        nonPlayerEntityLinks: [],
+        itemLinks: [{ id: 'l1', item: { id: 'k1', name: "Walter Corbitt's diary", holder: null, handouts: [] } }],
+        handouts: [],
+        keeperNotesMentions: [],
+      },
+      isError: false,
+    })
+    renderRun()
+
+    const panels = notesProps.current?.mentionPanels as {
+      panelOf: (target: unknown) => unknown
+      openPanel: (panel: unknown, trigger: unknown) => void
+    }
+    expect(panels).toBeDefined()
+    expect(panels.panelOf({ targetType: 'Item', targetId: 'k1', ownerType: null, ownerId: null })).toEqual({ type: 'item', itemId: 'k1' })
+    expect(panels.panelOf({ targetType: 'Item', targetId: 'ring', ownerType: null, ownerId: null })).toBeNull()
+
+    const trigger = document.createElement('a')
+    panels.openPanel({ type: 'item', itemId: 'k1' }, trigger)
+    expect(mockOpen).toHaveBeenCalledWith({ type: 'item', itemId: 'k1' }, trigger)
+    expect(screen.getByRole('heading', { name: 'Keeper notes' })).toBeInTheDocument()
   })
 
   it('passes the Scene to both regions and the Wall its add callback (SPL-UX-40)', () => {

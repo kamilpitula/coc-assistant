@@ -13,8 +13,8 @@ function notesDocument(...children: unknown[]): RichTextDocument {
 }
 
 const mentions: KeeperNotesMention[] = [
-  { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, name: 'Mr. Knott' },
-  { targetType: 'Item', targetId: 'k1', ownerType: null, ownerId: null, name: null },
+  { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott' },
+  { targetType: 'Item', targetId: 'k1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null },
 ]
 
 describe('withResolvedMentionNames', () => {

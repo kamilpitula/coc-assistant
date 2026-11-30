@@ -31,13 +31,20 @@ public class SceneMentionResolutionTests
         var investigatorId = Guid.NewGuid();
         _builder.InvestigatorNames.Register(campaignId, new Dictionary<Guid, string> { [investigatorId] = "Harvey Walters" });
 
+        var scene = await _builder.CreateSceneAsync(campaignId, scenarioId, "The Corbitt House", "Arkham");
+        var sceneHandout = await _builder.AddHandoutAsync(campaignId, scenarioId, scene.Id);
         var notes = Notes(
             Mention("Investigator", investigatorId, "Harvey Walters"),
             Mention("HumanNpc", humanNpc.Id, "Mr. Knott"),
             Mention("Item", item.Id, "The diary"),
-            Mention("Handout", itemHandout.Id, "The last entry", "Item", item.Id));
-        var scene = await _builder.CreateSceneAsync(campaignId, scenarioId, "The Corbitt House", "Arkham", notes);
-        var sceneHandout = await _builder.AddHandoutAsync(campaignId, scenarioId, scene.Id);
+            Mention("Handout", itemHandout.Id, "The last entry", "Item", item.Id),
+            Mention("Handout", sceneHandout.Id, "The cellar", "Scene", scene.Id));
+        using (var notesContext = _builder.Fixture.CreateContext())
+        {
+            var saved = await _builder.CreateKeeperNotesService(notesContext).SaveAsync(
+                campaignId, ScenarioPreparationTestBuilder.KeeperAccountId, scenarioId, scene.Id, notes, 0, CancellationToken.None);
+            Assert.Equal(SceneKeeperNotesWriteOutcome.Saved, saved.Outcome);
+        }
 
         using var context = _builder.Fixture.CreateContext();
         var read = await _builder.CreateSceneService(context).GetAsync(campaignId, ScenarioPreparationTestBuilder.KeeperAccountId, scenarioId, scene.Id, CancellationToken.None);
@@ -46,10 +53,11 @@ public class SceneMentionResolutionTests
         Assert.Empty(read.InvestigatorsPresent);
         Assert.Equal(
             [
-                new ResolvedKeeperNotesMention(MentionTargetType.Investigator, investigatorId, null, null, "Harvey Walters"),
-                new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, humanNpc.Id, null, null, "Mr. Knott"),
-                new ResolvedKeeperNotesMention(MentionTargetType.Item, item.Id, null, null, "Walter Corbitt's diary"),
-                new ResolvedKeeperNotesMention(MentionTargetType.Handout, itemHandout.Id, MentionOwnerType.Item, item.Id, "The last entry"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Investigator, investigatorId, null, null, null, "Harvey Walters"),
+                new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, humanNpc.Id, null, null, null, "Mr. Knott"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Item, item.Id, null, null, null, "Walter Corbitt's diary"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Handout, itemHandout.Id, MentionOwnerType.Item, item.Id, null, "The last entry"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Handout, sceneHandout.Id, MentionOwnerType.Scene, scene.Id, scenarioId, "The cellar"),
             ],
             read.KeeperNotesMentions);
         Assert.Equal(sceneHandout.Id, read.Handouts.Single().Id);
@@ -72,7 +80,7 @@ public class SceneMentionResolutionTests
 
         var read = await _builder.GetSceneAsync(campaignId, scenarioId, scene.Id);
 
-        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Item, item.Id, null, null, "Walter Corbitt's diary")], read!.KeeperNotesMentions);
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Item, item.Id, null, null, null, "Walter Corbitt's diary")], read!.KeeperNotesMentions);
     }
 
     [Fact]
@@ -91,7 +99,30 @@ public class SceneMentionResolutionTests
 
         var read = await _builder.GetSceneAsync(campaignId, scenarioId, scene.Id);
 
-        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, humanNpc.Id, null, null, null)], read!.KeeperNotesMentions);
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, humanNpc.Id, null, null, null, null)], read!.KeeperNotesMentions);
+    }
+
+    [Fact]
+    public async Task Given_a_mention_of_another_campaigns_handout_When_reading_Then_its_name_and_scenario_are_null()
+    {
+        var campaignId = _builder.CampaignId;
+        var otherCampaignId = _builder.OtherCampaignOfSameKeeperId;
+        var otherScenarioId = await CreateScenarioAsync(otherCampaignId, "The Haunting");
+        var otherScene = await _builder.CreateSceneAsync(otherCampaignId, otherScenarioId, "The Cellar");
+        var foreignHandout = await _builder.AddHandoutAsync(otherCampaignId, otherScenarioId, otherScene.Id, "Coroner's report");
+        var scenarioId = await CreateScenarioAsync(campaignId, "The Haunting");
+        var scene = await _builder.CreateSceneAsync(
+            campaignId,
+            scenarioId,
+            "The Corbitt House",
+            "Arkham",
+            Notes(Mention("Handout", foreignHandout.Id, "Coroner's report", "Scene", otherScene.Id)));
+
+        var read = await _builder.GetSceneAsync(campaignId, scenarioId, scene.Id);
+
+        Assert.Equal(
+            [new ResolvedKeeperNotesMention(MentionTargetType.Handout, foreignHandout.Id, MentionOwnerType.Scene, otherScene.Id, null, null)],
+            read!.KeeperNotesMentions);
     }
 
     [Fact]

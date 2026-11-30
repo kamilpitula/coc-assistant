@@ -3,8 +3,8 @@ namespace CocAssistant.ScenarioPreparation.Controllers;
 /// <summary>A Scene as listed on its Scenario. The position is never sent; clients use list order.</summary>
 public sealed record SceneSummaryResponse(Guid Id, string Title, string Status, DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt);
 
-/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution).</summary>
-public sealed record KeeperNotesMentionResponse(string TargetType, Guid TargetId, string? OwnerType, Guid? OwnerId, string? Name);
+/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution). The owning Scenario is set only for a Handout resolved under its stored Scene owner.</summary>
+public sealed record KeeperNotesMentionResponse(string TargetType, Guid TargetId, string? OwnerType, Guid? OwnerId, Guid? OwnerScenarioId, string? Name);
 
 /// <summary>
 /// A Scene with its location, Keeper notes, their own version (ADR 0037), Non-Player Entity links and Item links in the order linked, Handout summaries in stored order,

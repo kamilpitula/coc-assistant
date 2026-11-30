@@ -8,7 +8,7 @@ import { MentionNamesContext, mentionNameKey, type MentionNameEntry } from '@/sh
  */
 export function MentionNamesProvider({ mentions, children }: { mentions: readonly MentionNameEntry[]; children: ReactNode }) {
   const names = useMemo(
-    () => new Map(mentions.map((mention) => [mentionNameKey(mention.targetType, mention.targetId), mention.name])),
+    () => new Map(mentions.map((mention) => [mentionNameKey(mention.targetType, mention.targetId), mention])),
     [mentions],
   )
 

@@ -130,6 +130,12 @@ Handouts of Walter's ring
   - On the Keeper's Active Scene page: the side panel when one fits.
   - Anywhere else: the target's page.
 - **Look:** pointer cursor, a 2px focus ring, and an underline on the name on hover.
+- **Refinements (MEN-003, [design record](../../docs/mentions/issues/03-open-a-mention.design.md)):**
+  - **Only a plain click opens a panel:** a primary click with no modifier, or Enter. Ctrl, Cmd, Shift, Alt, and middle click are left to the browser, so the href (always the page) opens.
+  - **Origin:** on the Active Scene, the href carries `?from=active-scene` when the page accepts an origin ([navigation ux](../navigation/ux.md) section 4): the Human NPC, Mythos Creature, Item, and Scene Handout pages. The Investigator and Item Handout pages get no `from`.
+  - **Not resolved yet:** a chip the Scene read has no entry for yet (a Mention just inserted) is not a link until the read resolves it.
+  - **Semantics:** a link with the shown name as its accessible name and no `aria-haspopup`. Closing a panel opened from a chip returns focus to the chip.
+  - **The Scene page:** Mentions open their page there, even though that page hosts some panels.
 
 ## 7. Hover summary (MEN-004)
 
@@ -214,5 +220,5 @@ Handouts of Walter's ring
 ## 13. Open decisions and research gaps
 
 - **MEN-004:** confirm Radix HoverCard's keyboard and screen-reader exposure. MEN-A11Y-9 fixes the required behavior whatever the library does.
-- **MEN-003:** navigating to a Scene-owned Handout needs its Scenario id, so the resolution entry may need to carry it (see the design record, Notes for later PBIs).
+- **MEN-003 (closed):** the resolution entry carries `ownerScenarioId` for a Scene-owned Handout ([MEN-003 design record](../../docs/mentions/issues/03-open-a-mention.design.md), D1).
 - **Research gap:** whether Keepers want "@" to search the whole Campaign first during play. MEN-002 ranks this Scene first, by spec, and gates Rest behind the first typed character; revisit if Keepers ask to browse the whole Campaign on a bare "@".

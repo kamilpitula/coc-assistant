@@ -2,13 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { userEvent, within } from 'storybook/test'
 import type { LexicalEditor } from 'lexical'
 import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical'
-import { act } from 'react'
+import { act, useMemo } from 'react'
+import type { QueryClient } from '@tanstack/react-query'
 
+import { useSidePanel } from '@/shared/hooks/useSidePanel'
+import { SidePanelScopeProvider } from '@/shared/components/side-panel/side-panel-scope'
 import { StoryMsal } from '@/shared/storybook/storyMsal'
 import { StoryProviders } from '@/shared/storybook/storyProviders'
 import type { RichTextDocument } from '@/shared/types/RichText'
 
-import { KeeperNotesSection } from './keeper-notes-section'
+import { KeeperNotesSection, type MentionPanels } from './keeper-notes-section'
 
 // Keeper notes editing with autosave (specs/scenario-preparation/ux.md section 73).
 
@@ -346,23 +349,13 @@ const storyMentionMaterial = (name: string | null) => ({
   ],
   itemLinks: [],
   handouts: [],
-  keeperNotesMentions: [{ targetType: 'HumanNpc' as const, targetId: 'n1', ownerType: null, ownerId: null, name }],
+  keeperNotesMentions: [{ targetType: 'HumanNpc' as const, targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name }],
 })
 
 function MentionsStory({ document, name }: { document: RichTextDocument; name: string | null }) {
   return (
     <StoryMsal tokens="granted">
-      <StoryProviders
-        seed={(client) => {
-          client.setQueryData(['campaigns', 'story-campaign', 'members'], storyMembers())
-          client.setQueryData(['campaigns', 'story-campaign', 'mention-targets', 'list'], {
-            investigators: [{ id: 'i1', name: 'Harvey Walters' }],
-            nonPlayerEntities: [],
-            items: [],
-            handouts: [],
-          })
-        }}
-      >
+      <StoryProviders seed={seedMentionTargets}>
         <KeeperNotesSection
           campaignId="story-campaign"
           scenarioId="story-scenario"
@@ -382,6 +375,53 @@ export const ReadingWithLiveMention: Story = {
 
 export const ReadingWithRemovedMention: Story = {
   render: () => <MentionsStory document={knottMention('Mr. Knott')} name={null} />,
+}
+
+// Reading with Mentions on the Active Scene (specs/mentions/ux.md section 6): a Mention of linked material opens its
+// side panel on a plain click, so the story names the panel the click navigation carries.
+function ActiveSceneMentionsStory({ document, name }: { document: RichTextDocument; name: string | null }) {
+  return (
+    <StoryMsal tokens="granted">
+      <StoryProviders seed={seedMentionTargets}>
+        <SidePanelScopeProvider>
+          <ActiveSceneMentionSection document={document} name={name} />
+        </SidePanelScopeProvider>
+      </StoryProviders>
+    </StoryMsal>
+  )
+}
+
+function ActiveSceneMentionSection({ document, name }: { document: RichTextDocument; name: string | null }) {
+  const { open } = useSidePanel()
+  const mentionPanels: MentionPanels = useMemo(
+    () => ({ panelOf: () => ({ type: 'entity', linkId: 'story-link' }), openPanel: open }),
+    [open],
+  )
+  return (
+    <KeeperNotesSection
+      campaignId="story-campaign"
+      scenarioId="story-scenario"
+      sceneId="story-scene"
+      keeperNotes={document}
+      notesVersion={4}
+      mentionMaterial={storyMentionMaterial(name)}
+      mentionPanels={mentionPanels}
+    />
+  )
+}
+
+function seedMentionTargets(client: QueryClient) {
+  client.setQueryData(['campaigns', 'story-campaign', 'members'], storyMembers())
+  client.setQueryData(['campaigns', 'story-campaign', 'mention-targets', 'list'], {
+    investigators: [{ id: 'i1', name: 'Harvey Walters' }],
+    nonPlayerEntities: [],
+    items: [],
+    handouts: [],
+  })
+}
+
+export const ReadingWithMentionsOnActiveScene: Story = {
+  render: () => <ActiveSceneMentionsStory document={knottMention('Old name')} name="Mr. Knott" />,
 }
 
 export const EditingWithMentionMenu: Story = {
