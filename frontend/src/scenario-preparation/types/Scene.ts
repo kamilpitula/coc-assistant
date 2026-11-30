@@ -36,6 +36,8 @@ export interface KeeperNotesMention {
   /** The owning Scenario of a Scene-owned Handout Mention, resolved on the Scene read; null otherwise. */
   ownerScenarioId: string | null
   name: string | null
+  /** How many Investigators present a Handout Mention's Reveals reached; non-null only for a Player-facing Handout Mention of an Active or Finished Scene (PBI-MEN-004 D2). */
+  revealedToPresentCount: number | null
 }
 
 /**

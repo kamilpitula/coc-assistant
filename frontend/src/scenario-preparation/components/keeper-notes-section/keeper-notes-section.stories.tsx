@@ -349,7 +349,7 @@ const storyMentionMaterial = (name: string | null) => ({
   ],
   itemLinks: [],
   handouts: [],
-  keeperNotesMentions: [{ targetType: 'HumanNpc' as const, targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name }],
+  keeperNotesMentions: [{ targetType: 'HumanNpc' as const, targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name, revealedToPresentCount: null }],
 })
 
 function MentionsStory({ document, name }: { document: RichTextDocument; name: string | null }) {

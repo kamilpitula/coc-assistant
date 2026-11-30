@@ -177,5 +177,5 @@ public class ScenesController : ScenarioPreparationControllerBase
             view.KeeperNotesMentions.Select(ToMentionResponse).ToList());
 
     private static KeeperNotesMentionResponse ToMentionResponse(ResolvedKeeperNotesMention mention) =>
-        new(mention.TargetType.ToString(), mention.TargetId, mention.OwnerType?.ToString(), mention.OwnerId, mention.OwnerScenarioId, mention.Name);
+        new(mention.TargetType.ToString(), mention.TargetId, mention.OwnerType?.ToString(), mention.OwnerId, mention.OwnerScenarioId, mention.Name, mention.RevealedToPresentCount);
 }

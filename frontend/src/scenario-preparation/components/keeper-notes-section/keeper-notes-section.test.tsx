@@ -530,7 +530,7 @@ const mentionMaterial = (name: string | null): SceneMentionMaterial => ({
   nonPlayerEntityLinks: [],
   itemLinks: [],
   handouts: [],
-  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name }],
+  keeperNotesMentions: [{ targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name, revealedToPresentCount: null }],
 })
 
 const mentionTargetsHook = vi.hoisted(() => ({
