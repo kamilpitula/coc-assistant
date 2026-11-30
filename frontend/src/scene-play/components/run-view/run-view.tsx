@@ -1,16 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { useCampaign } from '@/campaign-play/hooks/useCampaign'
 import { RollRequestForm } from '@/roll-requests/components/roll-request-form/roll-request-form'
 import { WaitingRolls } from '@/roll-requests/components/waiting-rolls/waiting-rolls'
-import { KeeperNotesSection, type KeeperNotesSectionHandle, type SceneMentionMaterial } from '@/scenario-preparation/components/keeper-notes-section/keeper-notes-section'
+import { KeeperNotesSection, type KeeperNotesSectionHandle, type MentionPanels, type SceneMentionMaterial } from '@/scenario-preparation/components/keeper-notes-section/keeper-notes-section'
 import { useScene } from '@/scenario-preparation/hooks/useScenes'
 import type { ClosingRollCounts } from '@/roll-requests/services/waitingRollCount'
 import { ActiveSceneWall } from '@/scene-play/components/active-scene-wall/active-scene-wall'
 import { InvestigatorsPresentSection } from '@/scene-play/components/investigators-present-section/investigators-present-section'
 import { MaterialLoadState } from '@/scene-play/components/material-load-state/material-load-state'
 import { useKeeperNotesFlush } from '@/scene-play/providers/keeper-notes-flush/keeper-notes-flush-context'
+import { mentionPanelOf } from '@/scene-play/services/mentionPanel'
 import type { KeeperActiveScene } from '@/scene-play/types/ActiveScene'
+import { useSidePanel } from '@/shared/hooks/useSidePanel'
 import { Card } from '@/shared/components/ui/card'
 import { HeadingOffsetProvider } from '@/shared/providers/heading-offset/heading-offset'
 import type { RichTextDocument } from '@/shared/types/RichText'
@@ -129,6 +131,13 @@ function KeeperNotesEditor({
 }) {
   const flush = useKeeperNotesFlush()
   const sectionRef = useRef<KeeperNotesSectionHandle | null>(null)
+  const { open } = useSidePanel()
+  // A Mention of this Scene's linked material opens its side panel; anywhere else (or without a fitting panel) the
+  // chip links to the target's page (specs/mentions/spec.md, Click).
+  const mentionPanels: MentionPanels = useMemo(
+    () => ({ panelOf: (target) => mentionPanelOf(target, mentionMaterial), openPanel: open }),
+    [mentionMaterial, open],
+  )
 
   useEffect(
     () =>
@@ -150,6 +159,7 @@ function KeeperNotesEditor({
         keeperNotes={keeperNotes}
         notesVersion={notesVersion}
         mentionMaterial={mentionMaterial}
+        mentionPanels={mentionPanels}
         collapsible
         sectionRef={sectionRef}
         onLeave={(saved) =>

@@ -60,6 +60,7 @@ export const keeperNotesMentionSchema = z.strictObject({
   targetId: z.string(),
   ownerType: z.enum(['Scene', 'Item']).nullable(),
   ownerId: z.string().nullable(),
+  ownerScenarioId: z.string().nullable(),
   name: z.string().nullable(),
 })
 

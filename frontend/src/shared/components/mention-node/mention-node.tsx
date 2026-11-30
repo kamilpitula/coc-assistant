@@ -103,7 +103,15 @@ export class MentionNode extends DecoratorNode<ReactElement> {
   }
 
   decorate(): ReactElement {
-    return <MentionChip targetType={this.__targetType} targetId={this.__targetId} lastKnownName={this.__lastKnownName} />
+    return (
+      <MentionChip
+        targetType={this.__targetType}
+        targetId={this.__targetId}
+        lastKnownName={this.__lastKnownName}
+        ownerType={this.__ownerType}
+        ownerId={this.__ownerId}
+      />
+    )
   }
 }
 

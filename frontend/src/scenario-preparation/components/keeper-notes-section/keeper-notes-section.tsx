@@ -9,6 +9,9 @@ import type { KeeperNotesMention, NonPlayerEntityLink, SceneStatus } from '@/sce
 import type { HandoutSummary } from '@/scenario-preparation/types/Handout'
 import type { ItemLink } from '@/scenario-preparation/types/Item'
 import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
+import { MentionOpeningProvider } from '@/shared/components/mention-chip/mention-opening-provider'
+import type { MentionTarget } from '@/shared/components/mention-chip/mentionPage'
+import type { OpenPanel } from '@/shared/components/side-panel/sidePanelParams'
 import { MentionMenu } from '@/shared/components/mention-menu/mention-menu'
 import type { MentionTargetsState } from '@/shared/components/mention-menu/mention-menu-notices'
 import { isEmptyRichText } from '@/shared/services/richText'
@@ -86,6 +89,11 @@ interface KeeperNotesSectionProps {
   notesVersion: number
   /** This Scene's Mention material and resolved Mention names; without it the section edits plain rich text. */
   mentionMaterial?: SceneMentionMaterial
+  /**
+   * How Mention chips open their target on this host: the Active Scene passes its side-panel mapping and opener, any
+   * other host passes nothing and chips link to their pages (specs/mentions/spec.md, Click).
+   */
+  mentionPanels?: MentionPanels
   /** Hides the reading state's Edit while the Scene page edits the title and location (ux.md section 14). */
   hideEdit?: boolean
   /**
@@ -97,6 +105,12 @@ interface KeeperNotesSectionProps {
   onLeave?: (saved: Promise<boolean>) => void
   /** Lets the Scene page finish an in-progress notes edit before it opens the title form (ux.md section 14). */
   sectionRef?: Ref<KeeperNotesSectionHandle>
+}
+
+/** How a host page opens a Mention from its Keeper notes: the Active Scene's side-panel mapping and opener. */
+export interface MentionPanels {
+  panelOf: (target: MentionTarget) => OpenPanel | null
+  openPanel: (panel: OpenPanel, trigger: HTMLElement) => void
 }
 
 /** What the Scene page needs to finish the notes edit before it opens the title form. */
@@ -124,7 +138,7 @@ interface EditingKeeperNotesHandle {
  * section 73). A live update refreshes the reading state but never replaces text being edited; saving names the
  * version the editor opened with, and a stale save offers the newer notes or keeps mine.
  */
-export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, mentionMaterial, hideEdit = false, collapsible = false, onLeave, sectionRef }: KeeperNotesSectionProps) {
+export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNotes, notesVersion, mentionMaterial, mentionPanels, hideEdit = false, collapsible = false, onLeave, sectionRef }: KeeperNotesSectionProps) {
   const [editing, setEditing] = useState(false)
   const [returnedFromEdit, setReturnedFromEdit] = useState(false)
   const [open, setOpen] = useState(true)
@@ -150,9 +164,11 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
     if (!collapsible) {
       return (
         <ReadingKeeperNotes
+          campaignId={campaignId}
           keeperNotes={keeperNotes}
           notesVersion={notesVersion}
           mentionMaterial={mentionMaterial}
+          mentionPanels={mentionPanels}
           hideEdit={hideEdit}
           autoFocusEdit={returnedFromEdit}
           onEdit={startEditing}
@@ -161,9 +177,11 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
     }
     return (
       <CollapsibleReadingKeeperNotes
+        campaignId={campaignId}
         keeperNotes={keeperNotes}
         notesVersion={notesVersion}
         mentionMaterial={mentionMaterial}
+        mentionPanels={mentionPanels}
         hideEdit={hideEdit}
         autoFocusEdit={returnedFromEdit}
         open={open}
@@ -197,18 +215,22 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
  * and Edit. Edit shows even while collapsed and opens the region; while editing the trigger is gone with the editor.
  */
 function CollapsibleReadingKeeperNotes({
+  campaignId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
+  mentionPanels,
   hideEdit,
   autoFocusEdit,
   open,
   onOpenChange,
   onEdit,
 }: {
+  campaignId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
+  mentionPanels?: MentionPanels
   hideEdit: boolean
   autoFocusEdit: boolean
   open: boolean
@@ -243,7 +265,7 @@ function CollapsibleReadingKeeperNotes({
           )}
         </div>
         <CollapsibleContent>
-          <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} />
+          <ReadingKeeperNotesText campaignId={campaignId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
         </CollapsibleContent>
       </section>
     </Collapsible>
@@ -256,38 +278,58 @@ function CollapsibleReadingKeeperNotes({
  * live update lands (SPL-UX-80).
  */
 function ReadingKeeperNotesText({
+  campaignId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
+  mentionPanels,
 }: {
+  campaignId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
+  mentionPanels?: MentionPanels
 }) {
-  return keeperNotes && !isEmptyRichText(keeperNotes) ? (
+  if (keeperNotes === null || isEmptyRichText(keeperNotes)) {
+    return <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
+  }
+  const view = (
+    <RichTextView
+      key={notesVersion}
+      document={keeperNotes}
+      profile={mentionMaterial === undefined ? 'standard' : 'sceneKeeperNotes'}
+    />
+  )
+  return (
     <MentionNamesProvider mentions={mentionMaterial?.keeperNotesMentions ?? []}>
-      <RichTextView
-        key={notesVersion}
-        document={keeperNotes}
-        profile={mentionMaterial === undefined ? 'standard' : 'sceneKeeperNotes'}
-      />
+      {mentionMaterial === undefined ? (
+        view
+      ) : (
+        <MentionOpeningProvider
+          opening={{ campaignId, from: mentionPanels === undefined ? undefined : 'active-scene', ...mentionPanels }}
+        >
+          {view}
+        </MentionOpeningProvider>
+      )}
     </MentionNamesProvider>
-  ) : (
-    <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
   )
 }
 
 function ReadingKeeperNotes({
+  campaignId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
+  mentionPanels,
   hideEdit,
   autoFocusEdit,
   onEdit,
 }: {
+  campaignId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
+  mentionPanels?: MentionPanels
   hideEdit: boolean
   autoFocusEdit: boolean
   onEdit: () => void
@@ -313,7 +355,7 @@ function ReadingKeeperNotes({
           </Button>
         )}
       </div>
-      <ReadingKeeperNotesText keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} />
+      <ReadingKeeperNotesText campaignId={campaignId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
     </section>
   )
 }

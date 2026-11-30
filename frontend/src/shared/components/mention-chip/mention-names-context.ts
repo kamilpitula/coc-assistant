@@ -8,11 +8,12 @@ export interface MentionNameEntry {
   targetId: string
   ownerType: string | null
   ownerId: string | null
+  ownerScenarioId: string | null
   name: string | null
 }
 
-/** The resolved names by Mention target, or undefined for a Mention the read has no entry for yet. */
-export type MentionNames = ReadonlyMap<string, string | null>
+/** The resolved Mention entries by Mention target, or undefined for a Mention the read has no entry for yet. */
+export type MentionNames = ReadonlyMap<string, MentionNameEntry>
 
 const MentionNamesContext = createContext<MentionNames>(new Map())
 
@@ -22,7 +23,12 @@ export function mentionNameKey(targetType: string, targetId: string): string {
   return `${targetType}:${targetId}`
 }
 
+/** The resolved entry for a Mention target, or undefined when the read has no entry for it yet. */
+export function useMentionEntry(targetType: string, targetId: string): MentionNameEntry | undefined {
+  return useContext(MentionNamesContext).get(mentionNameKey(targetType, targetId))
+}
+
 /** The resolved name for a Mention target, or undefined when the read has no entry for it yet. */
 export function useMentionName(targetType: string, targetId: string): string | null | undefined {
-  return useContext(MentionNamesContext).get(mentionNameKey(targetType, targetId))
+  return useMentionEntry(targetType, targetId)?.name
 }
