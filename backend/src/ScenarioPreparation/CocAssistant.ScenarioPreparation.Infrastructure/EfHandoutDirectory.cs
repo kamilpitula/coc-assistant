@@ -28,7 +28,7 @@ public class EfHandoutDirectory : IHandoutDirectory
                 _dbContext.Scenes.Where(scene => scene.CampaignId == campaignId),
                 handout => handout.SceneId,
                 scene => (Guid?)scene.Id,
-                (handout, scene) => new { handout.Id, handout.Title, OwnerId = scene.Id })
+                (handout, scene) => new { handout.Id, handout.Title, OwnerId = scene.Id, ScenarioId = (Guid?)scene.ScenarioId })
             .ToListAsync(cancellationToken);
         var itemHandouts = await _dbContext.Set<Handout>()
             .AsNoTracking()
@@ -40,8 +40,8 @@ public class EfHandoutDirectory : IHandoutDirectory
                 (handout, item) => new { handout.Id, handout.Title, OwnerId = item.Id })
             .ToListAsync(cancellationToken);
         return sceneHandouts
-            .Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Scene, row.OwnerId))
-            .Concat(itemHandouts.Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Item, row.OwnerId)))
+            .Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Scene, row.OwnerId, row.ScenarioId))
+            .Concat(itemHandouts.Select(row => new HandoutIdentity(row.Id, row.Title, MentionOwnerType.Item, row.OwnerId, null)))
             .ToList();
     }
 

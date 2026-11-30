@@ -1,7 +1,7 @@
 namespace CocAssistant.ScenarioPreparation.Application;
 
-/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution).</summary>
-public sealed record ResolvedKeeperNotesMention(MentionTargetType TargetType, Guid TargetId, MentionOwnerType? OwnerType, Guid? OwnerId, string? Name);
+/// <summary>A Mention target with its current name, or a null name when the target no longer resolves (specs/mentions/spec.md, Resolution). The owning Scenario is set only for a Handout resolved under its stored Scene owner.</summary>
+public sealed record ResolvedKeeperNotesMention(MentionTargetType TargetType, Guid TargetId, MentionOwnerType? OwnerType, Guid? OwnerId, Guid? OwnerScenarioId, string? Name);
 
 /// <summary>
 /// Resolves the distinct Mention targets in Keeper notes to their current names for the Scene read
@@ -60,15 +60,28 @@ public class KeeperNotesMentionResolver
         IReadOnlyDictionary<Guid, string> investigators,
         IReadOnlyList<NonPlayerEntitySummary> entities,
         IReadOnlyList<ItemSummary> items,
-        IReadOnlyList<HandoutIdentity> handouts) =>
-        new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, target.TargetType switch
+        IReadOnlyList<HandoutIdentity> handouts)
+    {
+        if (target.TargetType != MentionTargetType.Handout)
         {
-            MentionTargetType.Investigator => investigators.TryGetValue(target.TargetId, out var investigator) ? investigator : null,
-            MentionTargetType.HumanNpc => EntityName(entities, NonPlayerEntityType.HumanNpc, target.TargetId),
-            MentionTargetType.MythosCreature => EntityName(entities, NonPlayerEntityType.MythosCreature, target.TargetId),
-            MentionTargetType.Item => items.FirstOrDefault(item => item.Id == target.TargetId)?.Name,
-            _ => handouts.FirstOrDefault(handout => handout.Id == target.TargetId && handout.OwnerType == target.OwnerType && handout.OwnerId == target.OwnerId)?.Title,
-        });
+            return new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, null, target.TargetType switch
+            {
+                MentionTargetType.Investigator => investigators.TryGetValue(target.TargetId, out var investigator) ? investigator : null,
+                MentionTargetType.HumanNpc => EntityName(entities, NonPlayerEntityType.HumanNpc, target.TargetId),
+                MentionTargetType.MythosCreature => EntityName(entities, NonPlayerEntityType.MythosCreature, target.TargetId),
+                _ => items.FirstOrDefault(item => item.Id == target.TargetId)?.Name,
+            });
+        }
+
+        var (title, scenarioId) = ResolveHandout(target, handouts);
+        return new(target.TargetType, target.TargetId, target.OwnerType, target.OwnerId, scenarioId, title);
+    }
+
+    private static (string? Title, Guid? ScenarioId) ResolveHandout(MentionTarget target, IReadOnlyList<HandoutIdentity> handouts)
+    {
+        var handout = handouts.FirstOrDefault(candidate => candidate.Id == target.TargetId && candidate.OwnerType == target.OwnerType && candidate.OwnerId == target.OwnerId);
+        return handout is null ? (null, null) : (handout.Title, handout.ScenarioId);
+    }
 
     private static string? EntityName(IReadOnlyList<NonPlayerEntitySummary> entities, NonPlayerEntityType type, Guid id) =>
         entities.FirstOrDefault(entity => entity.Type == type && entity.Id == id)?.Name;

@@ -1,7 +1,7 @@
 namespace CocAssistant.ScenarioPreparation.Application;
 
-/// <summary>A Handout for Mention resolution: its title with its owner, which a Mention of it must name.</summary>
-public sealed record HandoutIdentity(Guid Id, string Title, MentionOwnerType OwnerType, Guid OwnerId);
+/// <summary>A Handout for Mention resolution: its title with its owner, which a Mention of it must name. The owning Scenario is set for a Scene owner and null for an Item owner.</summary>
+public sealed record HandoutIdentity(Guid Id, string Title, MentionOwnerType OwnerType, Guid OwnerId, Guid? ScenarioId);
 
 /// <summary>One row of the Campaign's Handout list: the title with its kind, visibility, and owner.</summary>
 public sealed record CampaignHandout(Guid Id, string Title, HandoutKind Kind, HandoutVisibility Visibility, MentionOwnerType OwnerType, Guid OwnerId, string OwnerTitle, string? ScenarioTitle);

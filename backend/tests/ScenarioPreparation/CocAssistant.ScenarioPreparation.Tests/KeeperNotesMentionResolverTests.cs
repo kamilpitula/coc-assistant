@@ -11,6 +11,9 @@ public class KeeperNotesMentionResolverTests
     private static readonly Guid DiaryId = Guid.Parse("66666666-6666-6666-6666-666666666666");
     private static readonly Guid DoorId = Guid.Parse("77777777-7777-7777-7777-777777777777");
     private static readonly Guid SceneId = Guid.Parse("88888888-8888-8888-8888-888888888888");
+    private static readonly Guid ScenarioId = Guid.Parse("99999999-1111-1111-1111-111111111111");
+    private static readonly Guid RingHandoutId = Guid.Parse("99999999-2222-2222-2222-222222222222");
+    private static readonly Guid RingId = Guid.Parse("99999999-3333-3333-3333-333333333333");
 
     private sealed class FakeInvestigatorNames : IInvestigatorNames
     {
@@ -61,10 +64,21 @@ public class KeeperNotesMentionResolverTests
         public Task<IReadOnlyList<HandoutIdentity>> ListByIdsAsync(Guid campaignId, IReadOnlyCollection<Guid> handoutIds, CancellationToken cancellationToken)
         {
             Calls++;
-            IReadOnlyList<HandoutIdentity> handouts = campaignId == CampaignId && handoutIds.Contains(DoorId)
-                ? [new HandoutIdentity(DoorId, "The front door", MentionOwnerType.Scene, SceneId)]
-                : [];
-            return Task.FromResult(handouts);
+            var handouts = new List<HandoutIdentity>();
+            if (campaignId == CampaignId)
+            {
+                if (handoutIds.Contains(DoorId))
+                {
+                    handouts.Add(new HandoutIdentity(DoorId, "The front door", MentionOwnerType.Scene, SceneId, ScenarioId));
+                }
+
+                if (handoutIds.Contains(RingHandoutId))
+                {
+                    handouts.Add(new HandoutIdentity(RingHandoutId, "The last entry", MentionOwnerType.Item, RingId, null));
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<HandoutIdentity>>(handouts);
         }
 
         public Task<IReadOnlyList<CampaignHandout>> ListForCampaignAsync(Guid campaignId, CancellationToken cancellationToken) =>
@@ -104,17 +118,19 @@ public class KeeperNotesMentionResolverTests
             Mention("HumanNpc", KnottId, "Mr. Knott"),
             Mention("MythosCreature", GhoulId, "Ghoul"),
             Mention("Item", DiaryId, "The diary"),
-            Mention("Handout", DoorId, "The front door", $",\"ownerType\":\"Scene\",\"ownerId\":\"{SceneId}\""));
+            Mention("Handout", DoorId, "The front door", $",\"ownerType\":\"Scene\",\"ownerId\":\"{SceneId}\""),
+            Mention("Handout", RingHandoutId, "The last entry", $",\"ownerType\":\"Item\",\"ownerId\":\"{RingId}\""));
 
         var resolved = await ResolveAsync(CampaignId, notes);
 
         Assert.Equal(
             [
-                new ResolvedKeeperNotesMention(MentionTargetType.Investigator, HarveyId, null, null, "Harvey Walters"),
-                new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, KnottId, null, null, "Mr. Knott"),
-                new ResolvedKeeperNotesMention(MentionTargetType.MythosCreature, GhoulId, null, null, "Ghoul"),
-                new ResolvedKeeperNotesMention(MentionTargetType.Item, DiaryId, null, null, "Walter Corbitt's diary"),
-                new ResolvedKeeperNotesMention(MentionTargetType.Handout, DoorId, MentionOwnerType.Scene, SceneId, "The front door"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Investigator, HarveyId, null, null, null, "Harvey Walters"),
+                new ResolvedKeeperNotesMention(MentionTargetType.HumanNpc, KnottId, null, null, null, "Mr. Knott"),
+                new ResolvedKeeperNotesMention(MentionTargetType.MythosCreature, GhoulId, null, null, null, "Ghoul"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Item, DiaryId, null, null, null, "Walter Corbitt's diary"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Handout, DoorId, MentionOwnerType.Scene, SceneId, ScenarioId, "The front door"),
+                new ResolvedKeeperNotesMention(MentionTargetType.Handout, RingHandoutId, MentionOwnerType.Item, RingId, null, "The last entry"),
             ],
             resolved);
     }
@@ -124,7 +140,18 @@ public class KeeperNotesMentionResolverTests
     {
         var resolved = await ResolveAsync(CampaignId, Notes(Mention("Item", Guid.NewGuid(), "Walter's ring")));
 
-        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Item, resolved[0].TargetId, null, null, null)], resolved);
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Item, resolved[0].TargetId, null, null, null, null)], resolved);
+    }
+
+    [Fact]
+    public async Task Given_a_missing_handout_When_resolving_Then_its_name_and_scenario_are_null()
+    {
+        var missingId = Guid.Parse("99999999-4444-4444-4444-444444444444");
+        var missingOwner = Guid.Parse("99999999-5555-5555-5555-555555555555");
+
+        var resolved = await ResolveAsync(CampaignId, Notes(Mention("Handout", missingId, "The cellar", $",\"ownerType\":\"Scene\",\"ownerId\":\"{missingOwner}\"")));
+
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Handout, missingId, MentionOwnerType.Scene, missingOwner, null, null)], resolved);
     }
 
     [Fact]
@@ -148,7 +175,7 @@ public class KeeperNotesMentionResolverTests
 
         var resolved = await ResolveAsync(CampaignId, Notes(Mention("Investigator", submittedId, "Lucy Ward")));
 
-        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Investigator, submittedId, null, null, null)], resolved);
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Investigator, submittedId, null, null, null, null)], resolved);
     }
 
     [Fact]
@@ -158,6 +185,6 @@ public class KeeperNotesMentionResolverTests
 
         var resolved = await ResolveAsync(CampaignId, Notes(Mention("Handout", DoorId, "The front door", wrongOwner)));
 
-        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Handout, DoorId, MentionOwnerType.Item, Guid.Parse("99999999-9999-9999-9999-999999999999"), null)], resolved);
+        Assert.Equal([new ResolvedKeeperNotesMention(MentionTargetType.Handout, DoorId, MentionOwnerType.Item, Guid.Parse("99999999-9999-9999-9999-999999999999"), null, null)], resolved);
     }
 }
