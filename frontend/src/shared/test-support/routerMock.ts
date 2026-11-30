@@ -1,4 +1,4 @@
-import { createElement, type MouseEventHandler, type ReactNode } from 'react'
+import { createElement, forwardRef, type FocusEventHandler, type MouseEventHandler, type PointerEventHandler, type ReactNode } from 'react'
 import { vi } from 'vitest'
 
 /**
@@ -43,18 +43,41 @@ interface MockLinkProps {
   children: ReactNode
   className?: string
   onClick?: MouseEventHandler<HTMLAnchorElement>
+  onFocus?: FocusEventHandler<HTMLAnchorElement>
+  onBlur?: FocusEventHandler<HTMLAnchorElement>
+  onPointerDown?: PointerEventHandler<HTMLAnchorElement>
+  onPointerEnter?: PointerEventHandler<HTMLAnchorElement>
   'aria-current'?: 'page'
   'aria-label'?: string
+  'aria-describedby'?: string
   id?: string
 }
 
-function MockLink({ to, params, search, children, className, onClick, 'aria-current': ariaCurrent, 'aria-label': ariaLabel, id }: MockLinkProps) {
+const MockLink = forwardRef<HTMLAnchorElement, MockLinkProps>(function MockLink(
+  {
+    to,
+    params,
+    search,
+    children,
+    className,
+    onClick,
+    onFocus,
+    onBlur,
+    onPointerDown,
+    onPointerEnter,
+    'aria-current': ariaCurrent,
+    'aria-label': ariaLabel,
+    'aria-describedby': ariaDescribedBy,
+    id,
+  }: MockLinkProps,
+  ref,
+) {
   return createElement(
     'a',
-    { href: resolveHref(to, params, search), className, onClick, 'aria-current': ariaCurrent, 'aria-label': ariaLabel, id },
+    { href: resolveHref(to, params, search), className, onClick, onFocus, onBlur, onPointerDown, onPointerEnter, 'aria-current': ariaCurrent, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy, id, ref },
     children,
   )
-}
+})
 
 export const routerMock = {
   Link: MockLink,

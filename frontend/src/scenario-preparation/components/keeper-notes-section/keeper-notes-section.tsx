@@ -1,5 +1,6 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 
+import { MentionSummary, type MentionSummaryMaterial } from '@/scenario-preparation/components/mention-summary/mention-summary'
 import { useMentionTargets } from '@/scenario-preparation/hooks/useMentionTargets'
 import { useKeeperNotesAutosave } from '@/scenario-preparation/hooks/useKeeperNotesAutosave'
 import type { KeeperNotesSaveState } from '@/scenario-preparation/services/keeperNotesSave'
@@ -10,6 +11,7 @@ import type { HandoutSummary } from '@/scenario-preparation/types/Handout'
 import type { ItemLink } from '@/scenario-preparation/types/Item'
 import { MentionNamesProvider } from '@/shared/components/mention-chip/mention-names-provider'
 import { MentionOpeningProvider } from '@/shared/components/mention-chip/mention-opening-provider'
+import { MentionSummaryProvider } from '@/shared/components/mention-chip/mention-summary-provider'
 import type { MentionTarget } from '@/shared/components/mention-chip/mentionPage'
 import type { OpenPanel } from '@/shared/components/side-panel/sidePanelParams'
 import { MentionMenu } from '@/shared/components/mention-menu/mention-menu'
@@ -165,6 +167,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
       return (
         <ReadingKeeperNotes
           campaignId={campaignId}
+          sceneId={sceneId}
           keeperNotes={keeperNotes}
           notesVersion={notesVersion}
           mentionMaterial={mentionMaterial}
@@ -178,6 +181,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
     return (
       <CollapsibleReadingKeeperNotes
         campaignId={campaignId}
+        sceneId={sceneId}
         keeperNotes={keeperNotes}
         notesVersion={notesVersion}
         mentionMaterial={mentionMaterial}
@@ -216,6 +220,7 @@ export function KeeperNotesSection({ campaignId, scenarioId, sceneId, keeperNote
  */
 function CollapsibleReadingKeeperNotes({
   campaignId,
+  sceneId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
@@ -227,6 +232,7 @@ function CollapsibleReadingKeeperNotes({
   onEdit,
 }: {
   campaignId: string
+  sceneId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
@@ -265,7 +271,7 @@ function CollapsibleReadingKeeperNotes({
           )}
         </div>
         <CollapsibleContent>
-          <ReadingKeeperNotesText campaignId={campaignId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
+          <ReadingKeeperNotesText campaignId={campaignId} sceneId={sceneId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
         </CollapsibleContent>
       </section>
     </Collapsible>
@@ -279,17 +285,39 @@ function CollapsibleReadingKeeperNotes({
  */
 function ReadingKeeperNotesText({
   campaignId,
+  sceneId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
   mentionPanels,
 }: {
   campaignId: string
+  sceneId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
   mentionPanels?: MentionPanels
 }) {
+  // The Mention summary for the chips below, from this Scene's material (PBI-MEN-004 design record D3). A render
+  // function, not a component type, so a changing material never remounts the card.
+  const renderSummary = useCallback(
+    (target: MentionTarget) => {
+      if (mentionMaterial === undefined) {
+        return null
+      }
+      const material: MentionSummaryMaterial = {
+        campaignId,
+        sceneId,
+        status: mentionMaterial.status,
+        investigatorsPresent: mentionMaterial.investigatorsPresent,
+        nonPlayerEntityLinks: mentionMaterial.nonPlayerEntityLinks,
+        itemLinks: mentionMaterial.itemLinks,
+        handouts: mentionMaterial.handouts,
+      }
+      return <MentionSummary target={target} material={material} />
+    },
+    [campaignId, sceneId, mentionMaterial],
+  )
   if (keeperNotes === null || isEmptyRichText(keeperNotes)) {
     return <p className="text-sm text-muted-foreground">No Keeper notes yet.</p>
   }
@@ -308,7 +336,7 @@ function ReadingKeeperNotesText({
         <MentionOpeningProvider
           opening={{ campaignId, from: mentionPanels === undefined ? undefined : 'active-scene', ...mentionPanels }}
         >
-          {view}
+          <MentionSummaryProvider summary={{ render: renderSummary }}>{view}</MentionSummaryProvider>
         </MentionOpeningProvider>
       )}
     </MentionNamesProvider>
@@ -317,6 +345,7 @@ function ReadingKeeperNotesText({
 
 function ReadingKeeperNotes({
   campaignId,
+  sceneId,
   keeperNotes,
   notesVersion,
   mentionMaterial,
@@ -326,6 +355,7 @@ function ReadingKeeperNotes({
   onEdit,
 }: {
   campaignId: string
+  sceneId: string
   keeperNotes: RichTextDocument | null
   notesVersion: number
   mentionMaterial?: SceneMentionMaterial
@@ -355,7 +385,7 @@ function ReadingKeeperNotes({
           </Button>
         )}
       </div>
-      <ReadingKeeperNotesText campaignId={campaignId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
+      <ReadingKeeperNotesText campaignId={campaignId} sceneId={sceneId} keeperNotes={keeperNotes} notesVersion={notesVersion} mentionMaterial={mentionMaterial} mentionPanels={mentionPanels} />
     </section>
   )
 }

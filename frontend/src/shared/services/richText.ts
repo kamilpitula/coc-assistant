@@ -112,6 +112,54 @@ export function isEmptyRichText(document: RichTextDocument | null | undefined): 
   return !document || !hasContent(document.root)
 }
 
+interface PlainTextNode {
+  type?: unknown
+  text?: unknown
+  lastKnownName?: unknown
+  children?: unknown
+}
+
+function asPlainTextNode(node: unknown): PlainTextNode {
+  return typeof node === 'object' && node !== null ? (node as PlainTextNode) : {}
+}
+
+function inlinePlainText(node: unknown): string {
+  const candidate = asPlainTextNode(node)
+  if (typeof candidate.text === 'string') {
+    return candidate.text
+  }
+  if (candidate.type === 'linebreak') {
+    return '\n'
+  }
+  if (candidate.type === 'mention') {
+    return typeof candidate.lastKnownName === 'string' ? candidate.lastKnownName : ''
+  }
+  if (Array.isArray(candidate.children)) {
+    return candidate.children.map((child) => (asPlainTextNode(child).type === 'list' ? `\n${blockPlainText(child)}` : inlinePlainText(child))).join('')
+  }
+  return ''
+}
+
+function blockPlainText(block: unknown): string {
+  const candidate = asPlainTextNode(block)
+  if (candidate.type === 'list' && Array.isArray(candidate.children)) {
+    return candidate.children.map((item) => inlinePlainText(item)).join('\n')
+  }
+  return inlinePlainText(block)
+}
+
+/**
+ * The plain text of a rich-text document for a Mention summary (specs/mentions/ux.md section 7.3): the text nodes joined,
+ * with a newline between blocks and at Lexical linebreaks. Links keep their text and drop their URL, and formatting is
+ * dropped. Empty or missing documents give "".
+ */
+export function richTextPlainText(document: RichTextDocument | null | undefined): string {
+  if (!document) {
+    return ''
+  }
+  return document.root.children.map(blockPlainText).join('\n')
+}
+
 /** The size the server measures: the UTF-8 bytes of the JSON text that is sent. */
 export function richTextByteLength(document: RichTextDocument): number {
   return new TextEncoder().encode(JSON.stringify(document)).length

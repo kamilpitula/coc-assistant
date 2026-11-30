@@ -10,6 +10,7 @@ const entry = (overrides: Partial<MentionNameEntry> = {}): MentionNameEntry => (
   ownerId: null,
   ownerScenarioId: null,
   name: 'Mr. Knott',
+  revealedToPresentCount: null,
   ...overrides,
 })
 

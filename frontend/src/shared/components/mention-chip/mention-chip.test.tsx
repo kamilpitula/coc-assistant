@@ -11,7 +11,7 @@ import type { OpenPanel } from '@/shared/components/side-panel/sidePanelParams'
 
 vi.mock('@tanstack/react-router', async () => (await import('@/shared/test-support/routerMock')).routerMock)
 
-const knott = { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott' } as const
+const knott = { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: 'Mr. Knott', revealedToPresentCount: null } as const
 
 const { mockPanelOf, mockOpenPanel } = vi.hoisted(() => ({ mockPanelOf: vi.fn(), mockOpenPanel: vi.fn() }))
 
@@ -43,7 +43,7 @@ describe('mention chip', () => {
 
   it('shows a removed chip when the target resolves to null', () => {
     const { container } = renderChip({ targetType: 'HumanNpc', targetId: 'n1', lastKnownName: 'Mr. Knott' }, [
-      { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null },
+      { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null, revealedToPresentCount: null },
     ])
 
     expect(screen.getByText('Removed: Mr. Knott')).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('mention chip opening', () => {
 
   it('is never a link when removed, even with an opening', () => {
     const { container } = renderLiveChip(activeSceneOpening(), [
-      { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null },
+      { targetType: 'HumanNpc', targetId: 'n1', ownerType: null, ownerId: null, ownerScenarioId: null, name: null, revealedToPresentCount: null },
     ])
 
     expect(screen.getByText('Removed: Mr. Knott')).toBeInTheDocument()

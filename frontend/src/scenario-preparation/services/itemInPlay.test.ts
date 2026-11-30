@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ItemScene } from '@/scenario-preparation/types/Item'
 
-import { isItemInPlay, ITEM_HANDOUT_DELETE_REFUSED, ITEM_HANDOUT_LOCKED, itemDeleteRefusal, itemInPlayReason } from './itemInPlay'
+import { hasBeenPlayed, isItemInPlay, ITEM_HANDOUT_DELETE_REFUSED, ITEM_HANDOUT_LOCKED, itemDeleteRefusal, itemInPlayReason } from './itemInPlay'
 
 // Design record PBI-SP-008, D5: a Scene that links the Item is Active or Finished, or an Investigator holds it.
 const sceneIn = (status: ItemScene['status']): ItemScene => ({ scenarioId: 's1', scenarioTitle: 'The Haunting', id: `a-${status}`, title: 'The Corbitt House', status })
@@ -28,6 +28,12 @@ describe('itemInPlayReason', () => {
 
   it('names the played Scene first when the Item is both played and held', () => {
     expect(itemInPlayReason({ scenes: [sceneIn('Active')], holder: { investigatorId: 'i1' } })).toBe('played')
+  })
+})
+
+describe('hasBeenPlayed', () => {
+  it.each([['Active', true], ['Finished', true], ['Prepared', false]] as const)('is %s for an Item linked to a %s Scene', (status, expected) => {
+    expect(hasBeenPlayed({ scenes: [sceneIn(status)] })).toBe(expected)
   })
 })
 
