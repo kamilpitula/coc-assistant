@@ -161,7 +161,7 @@ jobs:
         with:
           ref: ${{ env.DEPLOY_SHA }}
       - uses: ./.github/actions/build-migration-bundles
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         id: azure-login
         with:
           client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
@@ -257,7 +257,7 @@ jobs:
       # expression from env.DEPLOY_SHA above is repeated here; keep them in sync.
       EXPECTED_IMAGE: ghcr.io/kamilpitula/coc-assistant-api:${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -324,7 +324,7 @@ jobs:
           entra-redirect-uri: ${{ needs.terraform-apply.outputs.static_web_app_url }}
           api-scope: ${{ vars.VITE_API_SCOPE }}
           api-base-url: ${{ needs.terraform-apply.outputs.api_url }}
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
